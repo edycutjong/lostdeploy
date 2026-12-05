@@ -1,0 +1,3 @@
+# Lost in Deploy factory starter: static, no build step.
+[build]
+  publish = "."
