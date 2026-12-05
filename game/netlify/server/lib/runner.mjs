@@ -3,6 +3,7 @@
 //   getAgentRunner         GET  /agent_runners/{id}              (state, current_task, preview_state, latest_session_deploy_url)
 //   listAgentRunnerSessions GET /agent_runners/{id}/sessions     (steps while running; usage.total_credits_cost when done)
 //   stopAgentRunner        POST /agent_runners/{id}/stop         (timeout or a question: free the team's one run slot)
+//   getAgentRunnerDiff     GET  /agent_runners/{id}/diff         (unified diff: "what the agent changed", shown in the reel)
 // A run that fails, times out or asks a question is LOST: the game shows "the message got lost
 // in deploy". There is no fallback site, ever.
 
@@ -83,6 +84,15 @@ export function createRunner({
     const latest = r.json[r.json.length - 1];
     const steps = (latest?.steps || []).map((s) => s.title || s.message).filter(Boolean);
     return { credits: seen ? Math.round(total * 1e7) / 1e7 : null, steps };
+  }
+
+  // The agent's own diff against the locked starter (text/plain unified diff).
+  async function diff(runId) {
+    const res = await fetchImpl(`https://api.netlify.com/api/v1/agent_runners/${runId}/diff`, {
+      headers: { authorization: `Bearer ${token}`, "user-agent": "lostdeploy-game" },
+    });
+    if (!res.ok) return null;
+    return (await res.text()).slice(0, 400_000);
   }
 
   async function stop(runId) {
@@ -171,7 +181,9 @@ export function createRunner({
             const html = await fetchPreview(previewUrl, now() + previewWaitMs);
             const c = await credits(runId).catch(() => ({ credits: null }));
             if (html == null) throw new LostInDeploy("preview-not-reachable", { runId, credits: c.credits });
-            return { runId, previewUrl, credits: c.credits, title: a.title || null, durationMs: now() - t0, html };
+            const durationMs = now() - t0;
+            const patch = await diff(runId).catch(() => null);
+            return { runId, previewUrl, credits: c.credits, title: a.title || null, durationMs, html, diff: patch };
           }
           if (/error|fail/i.test(a.preview_state || "") || now() - doneAt > previewWaitMs) {
             const c = await credits(runId).catch(() => ({ credits: null }));
@@ -184,5 +196,5 @@ export function createRunner({
     }
   }
 
-  return { run, stop, credits };
+  return { run, stop, credits, diff };
 }

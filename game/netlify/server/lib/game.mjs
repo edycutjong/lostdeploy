@@ -275,6 +275,7 @@ export function reduce(input, event, now) {
         credits: r.credits,
         title: r.title || null,
         durationMs: r.durationMs,
+        diff: r.diffStat || null,
         endedAt: now,
         task: null,
         queue: null,

@@ -3,7 +3,7 @@
 
 import { randomBytes } from "node:crypto";
 import { createRoom, publicRoom, reduce, resumeEffects, PHASE, currentStep } from "./game.mjs";
-import { htmlTitle, htmlToText } from "./text.mjs";
+import { diffStat, htmlTitle, htmlToText } from "./text.mjs";
 import { LostInDeploy } from "./runner.mjs";
 
 export const newId = (n = 6) => randomBytes(n).toString("base64url").replace(/[-_]/g, "x");
@@ -120,6 +120,7 @@ export function createTable({ store, runner, players, caps, now = Date.now, setT
         });
         if (closed) return;
         await store.set(`sites/${res.runId}`, { html: res.html, url: res.previewUrl, at: now() });
+        if (res.diff) await store.set(`diffs/${res.runId}`, { patch: res.diff, at: now() });
         siteCache.set(res.runId, res.html);
         await caps.record({ runId: res.runId, credits: res.credits, roomId: id, day: meta?.day });
         dispatch(id, {
@@ -127,7 +128,7 @@ export function createTable({ store, runner, players, caps, now = Date.now, setT
           cursor: fx.cursor,
           chain: fx.chain,
           round: fx.round,
-          result: { ...res, html: undefined, siteTitle: htmlTitle(res.html), siteText: htmlToText(res.html) },
+          result: { ...res, html: undefined, diff: undefined, diffStat: diffStat(res.diff), siteTitle: htmlTitle(res.html), siteText: htmlToText(res.html) },
         });
       } catch (e) {
         const lost = e instanceof LostInDeploy ? e : new LostInDeploy(`error-${e.message}`);
@@ -168,6 +169,29 @@ export function createTable({ store, runner, players, caps, now = Date.now, setT
     await store.set("reels/_index", index.slice(0, 200));
   }
 
+  async function startGame(id, room) {
+    if (room.phase !== PHASE.LOBBY && room.phase !== PHASE.PAUSED) return { error: "started" };
+    const meta = roomMeta.get(id) || {};
+    const runsNeeded = room.chains.length * room.rounds;
+    const gate = await caps.reserve(meta.ipHash, runsNeeded);
+    if (!gate.ok) {
+      dispatch(id, { type: "pause", code: gate.code, message: gate.message });
+      return { error: gate.code, message: gate.message };
+    }
+    meta.day = gate.day;
+    meta.reservedRuns = runsNeeded;
+    roomMeta.set(id, meta);
+    return dispatch(id, { type: "start" });
+  }
+
+  let votesChain = Promise.resolve();
+  const lockVotes = (fn) => {
+    const p = votesChain.then(fn, fn);
+    votesChain = p.catch(() => {});
+    return p;
+  };
+  const tally = (v) => Object.values(v.by || {}).reduce((acc, k) => ((acc[k] = (acc[k] || 0) + 1), acc), {});
+
   return {
     rooms,
     newRoom({ hostClientId, hostName, chains = 1, rounds = 3, seats = 3, ipHash, kind = "live" }) {
@@ -188,20 +212,36 @@ export function createTable({ store, runner, players, caps, now = Date.now, setT
       const room = await load(id);
       if (!room) return { error: "no-room" };
       if (room.seats[0]?.clientId !== clientId) return { error: "host-only" };
-      if (room.phase !== PHASE.LOBBY && room.phase !== PHASE.PAUSED) return { error: "started" };
-      const meta = roomMeta.get(id) || {};
-      const runsNeeded = room.chains.length * room.rounds;
-      const gate = await caps.reserve(meta.ipHash, runsNeeded);
-      if (!gate.ok) {
-        dispatch(id, { type: "pause", code: gate.code, message: gate.message });
-        return { error: gate.code, message: gate.message };
-      }
-      meta.day = gate.day;
-      meta.reservedRuns = runsNeeded;
-      roomMeta.set(id, meta);
-      return dispatch(id, { type: "start" });
+      return startGame(id, room);
     },
 
+    // A house game (all three seats AI) that seeds a gallery reel. Same caps, same switch,
+    // same runs as any live game; only the host check differs (there is no human host).
+    async startSeed(id) {
+      const room = await load(id);
+      if (!room) return { error: "no-room" };
+      if (roomMeta.get(id)?.kind !== "seed" || room.seats.some((s) => s.kind !== "ai")) return { error: "not-a-seed-room" };
+      return startGame(id, room);
+    },
+
+    // Gallery vote for the best mutation of a finished reel: one vote per visitor (salted IP
+    // hash) per reel, changeable. Counts only; voters are never exposed.
+    voteReel(reelId, voter, chain, round) {
+      return lockVotes(async () => {
+        const reel = await store.get(`reels/${reelId}`);
+        if (!reel) return { error: "no-reel" };
+        const link = reel.chains?.[chain]?.links?.[round];
+        if (!link || round < 1 || link.run?.state !== "done") return { error: "bad-vote" };
+        const v = (await store.get(`votes/${reelId}`)) || { by: {} };
+        v.by[voter] = `${chain}:${round}`;
+        await store.set(`votes/${reelId}`, v);
+        return { votes: tally(v), yours: v.by[voter] };
+      });
+    },
+    async reelVotes(reelId, voter) {
+      const v = (await store.get(`votes/${reelId}`)) || { by: {} };
+      return { votes: tally(v), yours: voter ? v.by[voter] || null : null };
+    },
     // A human's line is screened before it can become a public website.
     async submitLine(id, clientId, { text, bet }) {
       const room = await load(id);

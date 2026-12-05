@@ -95,3 +95,21 @@ export function cleanLine(input) {
     .trim()
     .slice(0, LINE_MAX);
 }
+
+// Summarise the agent's unified diff: which files it touched, lines added and removed.
+export function diffStat(patch) {
+  if (typeof patch !== "string" || !patch) return null;
+  const files = [];
+  let added = 0;
+  let removed = 0;
+  for (const line of patch.split("\n")) {
+    if (line.startsWith("diff --git ")) {
+      const m = line.match(/ b\/(.+)$/);
+      files.push(m ? m[1] : "?");
+    } else if (line.startsWith("+++") || line.startsWith("---")) {
+      continue;
+    } else if (line.startsWith("+")) added++;
+    else if (line.startsWith("-")) removed++;
+  }
+  return { files, added, removed };
+}
