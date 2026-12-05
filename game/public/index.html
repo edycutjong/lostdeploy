@@ -19,26 +19,47 @@
 <main>
   <section id="home">
     <div class="hero">
-      <p class="eyebrow">Website telephone</p>
+      <p class="eyebrow">Website telephone &middot; every message is a deploy</p>
       <h1>Telephone, but every message is a <em>real website</em> an AI just built.</h1>
-      <p class="lede">You write one line. A Netlify Agent Runner builds it into a live site. The next player gets 20 seconds with that site, never your words, and passes the message on. Three rounds later, see how far it drifted.</p>
-      <div class="cta-row">
-        <button id="play" class="btn primary" type="button">Play Express</button>
-        <span class="cta-note">You + 2 AI players &middot; 3 real agent runs &middot; about 5 minutes</span>
+      <div class="hero-side">
+        <p class="lede">Write one line. A Netlify Agent Runner ships it as a live site. The next player gets 20 seconds with that site, never your words, and passes it on. Three deploys later, see what survived.</p>
+        <div class="cta-row">
+          <button id="play" class="btn primary" type="button">Play Express</button>
+          <button id="try-look" class="btn" type="button">Try a 20-second look</button>
+          <span id="cta-note" class="cta-note">You + 2 AI players &middot; 3 real agent runs &middot; about 5 minutes</span>
+        </div>
+        <p id="live-msg" class="live-msg" hidden></p>
       </div>
-      <p id="live-msg" class="live-msg" hidden></p>
     </div>
+
+    <section id="theatre" class="theatre" aria-label="Replay of a real game" hidden></section>
+
     <ol class="how">
-      <li><b>Write a line.</b> &ldquo;a bakery that only sells regret&rdquo;</li>
-      <li><b>An Agent Runner ships it.</b> A real Deploy Preview, built from a blank page in about a minute.</li>
-      <li><b>Look, then pass it on.</b> Juniper and Otto each see the last site for 20 seconds and write what they think it was.</li>
+      <li><b>Write a line.</b> &ldquo;a laundromat that washes away bad first impressions&rdquo;</li>
+      <li><b>An Agent Runner ships it.</b> A real Deploy Preview, built from one blank page in about a minute.</li>
+      <li><b>Look, then pass it on.</b> The next player sees only the site, for 20 seconds, and writes what they think it was.</li>
     </ol>
-    <section class="reels">
-      <h2>Reels</h2>
-      <p class="muted">Every reel below was played for real. Each card links to the actual site an agent built.</p>
+
+    <section class="reels" aria-labelledby="reels-h">
+      <div class="reels-head">
+        <h2 id="reels-h">Every game, every site</h2>
+        <span id="reel-count" class="count"></span>
+      </div>
+      <p class="muted">Nothing here is staged. Each card is a screenshot of the Deploy Preview a real agent run produced; click it to open the live site. The diff button shows exactly what the agent changed.</p>
       <div id="reel-list" class="reel-list"><p class="muted">Loading reels&hellip;</p></div>
     </section>
   </section>
+
+  <dialog id="look-dialog" class="diff-dialog look-dialog" aria-labelledby="lr-h">
+    <div class="diff-head"><h2 id="lr-h">Your turn: a 20-second look</h2><button id="lr-close" class="btn ghost small" type="button">Close</button></div>
+    <div id="lr-body"></div>
+  </dialog>
+
+  <dialog id="diff-dialog" class="diff-dialog" aria-labelledby="diff-h">
+    <div class="diff-head"><h2 id="diff-h">What the agent changed</h2><button id="diff-close" class="btn ghost small" type="button">Close</button></div>
+    <p class="muted small">The run's own unified diff from the Agent Runners API (<code>getAgentRunnerDiff</code>), against the one-file starter. Run <code id="diff-run"></code>.</p>
+    <div id="diff-body"></div>
+  </dialog>
 
   <section id="room" hidden>
     <div class="room-bar">
@@ -47,13 +68,14 @@
     </div>
     <div id="seats" class="seats"></div>
     <div id="stage" class="stage"></div>
-    <div class="track-wrap"><div id="track" class="track"></div></div>
+    <div id="track" class="tracks"></div>
   </section>
 </main>
 
 <footer class="foot">
   Built for Netlify Unwrapped 2026. Every site in a chain is a real <a href="https://docs.netlify.com/build/build-with-ai/agent-runners/overview/" rel="noopener">Netlify Agent Runner</a> Deploy Preview; the table runs on Netlify Server.
 </footer>
+<!--REELS-DATA--><script id="reels-data" type="application/json">{"generatedAt":"2026-12-05T10:02:33.969Z","source":"https://6b13dfdc7caec5fea762eef3--lostdeploy.netlify.app/api/reels","featured":"wQpx3q3f","shots":["6b13dceef92f5a66642169bb","6b13dd3743adb4dee8bd0068","6b13dd86cf821ab8d668f965"],"reels":[{"id":"wQpx3q3f","kind":"live","mode":"express","playedAt":1796463853115,"endedAt":1796464063206,"seats":[{"kind":"human","name":"Autopilot","persona":null},{"kind":"ai","name":"Juniper","persona":"juniper"},{"kind":"ai","name":"Otto","persona":"otto"}],"chains":[{"lost":false,"links":[{"round":0,"seat":0,"author":"Autopilot","line":"a laundromat that washes away bad first impressions","by":"human","model":null,"bet":"laundromat","siteTitle":"Fresh Start Laundromat | Wash Away First Impressions","run":{"state":"done","id":"6b13dceef92f5a66642169bb","previewUrl":"https://agent-6b13dceef92f5a66642169--lostdeploy-factory.netlify.app","credits":1.5591006,"durationMs":53137,"reason":null,"diff":null}},{"round":1,"seat":1,"author":"Juniper","line":"a laundry service that metaphorically cleans up your awkward social mishaps and regrets.","by":"ai","model":"gemini-3.1-flash-lite","bet":null,"siteTitle":"Oops & Out Laundry Co. — We wash away the awkward","run":{"state":"done","id":"6b13dd3743adb4dee8bd0068","previewUrl":"https://agent-6b13dd3743adb4dee8bd00--lostdeploy-factory.netlify.app","credits":1.370952,"durationMs":59450,"reason":null,"diff":null}},{"round":2,"seat":2,"author":"Otto","line":"they use a special machine to wash away your most embarrassing life memories.","by":"ai","model":"gemini-3.1-flash-lite","bet":null,"siteTitle":"Spotless Memories Laundry · Embarrassment Removal Service","run":{"state":"done","id":"6b13dd86cf821ab8d668f965","previewUrl":"https://agent-6b13dd86cf821ab8d668f9--lostdeploy-factory.netlify.app","credits":1.2676032,"durationMs":56144,"reason":null,"diff":null}}]}],"reveal":{"at":1796464063203,"chains":[{"firstWords":["laundromat","washes","away","bad","first","impressions"],"drift":[{"alive":["laundromat","washes","away","bad","first","impressions"],"total":6},{"alive":["washes","away","first"],"total":6},{"alive":["washes","away"],"total":6}],"bet":{"word":"laundromat","survived":false},"lost":false}],"runCount":3,"credits":4.1977},"votes":{},"galleryVotes":{}}]}</script><!--/REELS-DATA-->
 <script src="/app.js" type="module"></script>
 </body>
 </html>
