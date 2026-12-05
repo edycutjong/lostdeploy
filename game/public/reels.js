@@ -52,7 +52,7 @@ export function reelCount() {
 }
 
 // ---------------- site thumbnail ----------------
-function siteThumb(link, { eager = false } = {}) {
+function siteThumb(link) {
   const r = link.run || {};
   if (r.state !== "done") {
     return `<div class="thumb lost-thumb"><b>The message got lost in deploy.</b><small>${esc(r.reason || "no preview")}${r.id ? ` · run ${esc(short(r.id))}` : ""}</small></div>`;
@@ -84,7 +84,7 @@ function theatreMarkup(reel) {
     .join("");
   const k = KIND[reel.kind] || KIND.live;
   return `<div class="th-head">
-      <p class="th-kicker"><span class="rec" aria-hidden="true"></span> Fast-forward replay of a real game, real run times &middot; <b>${esc(fmtWhen(reel.playedAt))}</b> &middot; ${reel.reveal?.runCount ?? 0} Agent Runner deploys &middot; ${esc(k.label)}<span class="k-note">, ${esc(k.note)}</span></p>
+      <p class="th-kicker"><span class="rec" aria-hidden="true"></span> <span class="k-long">Fast-forward replay of a real game, real run times &middot; </span><span class="k-short">Real game, fast-forward &middot; </span><b>${esc(fmtWhen(reel.playedAt))}</b><span class="k-more"> &middot; ${reel.reveal?.runCount ?? 0} Agent Runner deploys &middot; ${esc(k.label)}<span class="k-note">, ${esc(k.note)}</span></span></p>
       <div class="th-controls">
         ${reel.chains.length > 1 ? `<div class="th-tabs" role="group" aria-label="Chains in this game">${tabs}</div>` : ""}
         <button class="btn ghost small" id="th-pause" type="button">Pause</button>
@@ -112,7 +112,7 @@ function stripMarkup(reel, c) {
           <span class="th-bar"><i></i></span>
           <small><code title="run ${esc(r.id)}">run ${esc(short(r.id))}</code> ${r.state === "done" ? `&middot; built in ${secs ?? "?"} s` : "&middot; lost"}${r.credits != null ? ` &middot; ${Number(r.credits).toFixed(2)} credits` : ""}</small>
         </div>
-        <div class="th-site">${siteThumb(l, { eager: true })}
+        <div class="th-site">${siteThumb(l)}
           <div class="th-site-meta"><b>${esc(l.siteTitle || (r.state === "done" ? "Untitled" : ""))}</b>${diffBadge(r)}</div>
         </div>
       </li>`;
@@ -255,7 +255,7 @@ function reelBlock(r, idx = 9) {
             : "";
           return `<li class="cell">
             <p class="cell-line"><span class="avatar xs ${esc(r.seats[l.seat]?.persona || "")}">${initial(l.author)}</span> &ldquo;${esc(l.line)}&rdquo;</p>
-            ${siteThumb(l, { eager: idx < 2 })}
+            ${siteThumb(l)}
             <div class="cell-meta"><b>${esc(l.siteTitle || "")}</b><small><code class="full-id">run ${esc(l.run?.id || "")}</code>${l.run?.durationMs ? ` · ${Math.round(l.run.durationMs / 1000)} s` : ""}</small>${diffBadge(l.run)}${vote}</div>
           </li>`;
         })
