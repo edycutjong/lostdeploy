@@ -41,15 +41,15 @@ let liveOpen = null;
 // once the server has said the live table is open.
 function closedText(live = {}) {
   const days = playDays();
-  const when = days.length ? ` on ${days.join(" and ")} (UTC)` : "";
+  const when = days.length ? ` on ${days.join(" and ")}` : "";
   return live.code && !["killswitch", "not-configured"].includes(live.code) && live.message
     ? live.message
-    : `Live games are paused to keep the site up for judging. Every reel below was played for real${when}; each card is the actual site an Agent Runner built.`;
+    : `Live games are paused while the site is judged: on our Free Netlify plan every real game spends credits and agent runs go one at a time. Every reel below was played for real${when}; each card is the actual site an Agent Runner built.`;
 }
 let statusPromise = null;
 function setClosed(live) {
   const msg = $("#live-msg");
-  msg.innerHTML = `<span class="lm-long"></span><span class="lm-short">Live games are paused for judging. Every reel below was played for real.</span>`;
+  msg.innerHTML = `<span class="lm-long"></span><span class="lm-short">Live games are paused while judged (Free plan: credits per game, one agent run at a time). Every reel below was played for real.</span>`;
   msg.querySelector(".lm-long").textContent = closedText(live);
 }
 async function refreshStatus() {
@@ -64,6 +64,9 @@ async function refreshStatus() {
   $("#cta-note").hidden = !live.open;
   if (!live.open) setClosed(live);
   $("#play").textContent = live.open ? "Play Express" : "Watch a real game";
+  // Closed: the zero-credit look round is the one thing a visitor can actually play, so it leads.
+  $("#play").classList.toggle("primary", !!live.open);
+  $("#try-look").classList.toggle("primary", !live.open);
   return live;
 }
 

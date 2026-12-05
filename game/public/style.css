@@ -23,7 +23,7 @@ code { font-family: var(--mono); font-size: .85em; background: #0001; padding: .
 .small { font-size: .85rem; }
 
 .top { display: flex; justify-content: space-between; align-items: center; padding: 18px clamp(16px, 4vw, 48px); }
-.brand { display: flex; gap: 10px; align-items: center; font: 700 1.25rem/1 var(--display); text-decoration: none; letter-spacing: -.01em; }
+.brand { transition: transform .15s ease, opacity .15s; display: flex; gap: 10px; align-items: center; font: 700 1.25rem/1 var(--display); text-decoration: none; letter-spacing: -.01em; }
 .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--ink); position: relative; }
 .mark::after { content: ""; position: absolute; inset: 7px 5px 9px; border: 3px solid var(--yellow); border-bottom: 0; border-radius: 20px 20px 0 0; }
 .pill { font-size: .8rem; padding: 6px 12px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--card); }
@@ -135,6 +135,12 @@ input { font: 1.15rem var(--body); width: 100%; padding: 14px 16px; border-radiu
 .waking-card { background: var(--ink); color: var(--yellow); padding: 22px 26px; border-radius: 16px; font-weight: 700; display: grid; gap: 6px; text-align: center; }
 .waking-card small { color: #cfc9bc; font-weight: 400; max-width: 300px; }
 
+.brand:hover { transform: translateY(-1px) rotate(-.6deg); }
+.brand:hover .mark { filter: brightness(1.12); }
+.brand:active { transform: translateY(1px); }
+.brand:focus-visible { outline: 3px solid var(--teal); outline-offset: 4px; border-radius: 8px; }
+.foot a { text-underline-offset: 3px; transition: color .15s, text-decoration-color .15s; }
+.foot a:hover { color: var(--ink); text-decoration-thickness: 2px; }
 .foot { padding: 28px clamp(16px, 4vw, 48px); font-size: .85rem; color: var(--muted); border-top: 1.5px solid #0001; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 520px) {
@@ -375,3 +381,18 @@ body { padding-bottom: 56px; }
   .th-line { padding: 8px 11px 10px; margin-top: 14px; }
   .th-line p { min-height: 0; }
 }
+
+/* P1c: closed-state message reads as a reason, not a footnote */
+.live-msg { color: var(--ink); font-size: .95rem; }
+/* P1c: touch targets on phones (measured 22-32 px tall before) + visible edge on the swipe strips */
+@media (pointer: coarse), (max-width: 720px) {
+  .vote, .diff-btn { min-height: 36px; padding-top: 7px; padding-bottom: 7px; }
+  .btn.small { min-height: 40px; }
+  .foot a { display: inline-block; padding: 10px 0; }
+  .brand { padding: 8px 0; }
+}
+@media (max-width: 720px) {
+  .cells, .th-strip { padding-right: 32px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+}
+.thumb:active { transform: translateY(1px); }
+.foot a:active, .th-site a:active { opacity: .7; }
