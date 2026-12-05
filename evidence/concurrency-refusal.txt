@@ -1,0 +1,7 @@
+HTTP 429 at 2026-12-05 16:10:23 WIB while G1 run 6b13d4f4befcea360038f9cd active
+{
+  "error": "Concurrent agent limit (1) reached. To start a new task, wait for one to finish or stop one.",
+  "error_code": "concurrency_limit_reached",
+  "code": 429,
+  "message": "Concurrent agent limit (1) reached. To start a new task, wait for one to finish or stop one."
+}

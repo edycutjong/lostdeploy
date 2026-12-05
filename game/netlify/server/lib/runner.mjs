@@ -48,7 +48,7 @@ export function createRunner({
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
   now = Date.now,
   pollMs = 3000,
-  timeoutMs = 240_000, // measured runs take 57-64 s; 4 minutes is generous
+  timeoutMs = 240_000, // measured runs take 41-62 s; 4 minutes is generous
   busyWaitMs = 180_000, // how long to wait in line for the team's single run slot
   previewWaitMs = 90_000,
   log = () => {},

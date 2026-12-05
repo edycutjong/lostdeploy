@@ -83,18 +83,18 @@ Measured on the locked starter on 2026-12-05 ([`evidence/run-ledger.md`](evidenc
 | Preview links in the gallery | 26 of 26 returned 200 when checked on 2026-12-05 |
 
 ### Honest limits (7)
-1. **Free plan = one Agent Runner at a time.** A parallel start was refused with HTTP 429 `concurrency_limit_reached`. So the chains run one run after another, and live play is one chain: the judge writes line 1, two AI players continue, three serial runs, about three and a half minutes.
+1. **Free plan = one Agent Runner at a time.** A second start while one run was active was refused with HTTP 429 `concurrency_limit_reached` ([`evidence/concurrency-refusal.txt`](evidence/concurrency-refusal.txt)). So the chains run one run after another, and live play is one chain: the judge writes line 1, two AI players continue, three serial runs. The launch test took 212 s end to end with a scripted first line; the page budgets about 5 minutes for a person typing.
 2. **The reels are the judged path, and they are replayed.** The gallery replay is labelled "fast-forward"; the times shown are the real ones. Live play can be switched off, and the page says so in plain text when it is.
 3. **Live runs are capped and default to OFF.** A kill switch (the Blobs key `config/live`, missing means off), a daily run cap, a per-IP cap and a credit ledger guard the shared credit pool. The server flips itself off before the budget would be passed.
 4. **The AI players are small models.** They look at the preview's HTML, not a screenshot, and repeat themes (ghosts, gyms) across games.
 5. **One factory starter.** Every site is one `index.html` with inline CSS and JS; there is no multi-file build.
-6. **The Netlify API token lives in a site environment variable.** The Free plan refused scoped or secret variables, so it is a plain variable visible to team members. It is not in this repo.
+6. **The Netlify API token lives in a site environment variable.** It is a plain site variable, visible to team members in the dashboard, because I could not scope it on the Free plan. It is not in this repo.
 7. **The account's live credit balance is not readable through the public API.** The ledger counts inference credits the API reports; the per-run compute meter is not exposed.
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-Node 24, the Netlify CLI 27.17 or newer (Netlify Server needs it), and a Netlify account with a factory site whose base deploy is [`factory/index.html`](factory/index.html). The factory site id and base deploy id are set in `FACTORY` in [`runner.mjs`](game/netlify/server/lib/runner.mjs); change them to your own.
+Node 24, the Netlify CLI (I deployed with 27.23.0), and a Netlify account with a factory site whose base deploy is [`factory/index.html`](factory/index.html). The factory site id and base deploy id are set in `FACTORY` in [`runner.mjs`](game/netlify/server/lib/runner.mjs); change them to your own.
 
 ### Installation
 ```bash
@@ -118,7 +118,7 @@ game/public/           static shell: index.html, reels.js, lookround.js, shots/,
 game/scripts/          snapshot.mjs bakes real reels + screenshots into first paint
 game/test/             node:test suites
 factory/               the locked one-file starter every run edits
-evidence/              measured run ledger
+evidence/              measured run ledger + the 429 concurrency refusal
 ```
 
 ## 📽️ Demo Materials
