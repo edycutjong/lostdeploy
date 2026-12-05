@@ -13,7 +13,7 @@
 
 <header class="top">
   <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Lost in Deploy</a>
-  <span id="live-pill" class="pill">checking the factory&hellip;</span>
+  <span id="live-pill" class="pill off">Live games paused</span>
 </header>
 
 <main>
@@ -22,13 +22,13 @@
       <p class="eyebrow">Website telephone &middot; every message is a deploy</p>
       <h1>Telephone, but every message is a <em>real website</em> an AI just built.</h1>
       <div class="hero-side">
-        <p class="lede">Write one line. A Netlify Agent Runner ships it as a live site. The next player gets 20 seconds with that site, never your words, and passes it on. Three deploys later, see what survived.</p>
+        <p class="lede">Write one line. A Netlify Agent Runner ships it as a live site. The next player gets 20 seconds with that site, never your words, and passes it on. A few deploys later, see what survived.</p>
         <div class="cta-row">
-          <button id="play" class="btn primary" type="button">Play Express</button>
+          <button id="play" class="btn primary" type="button">Watch a real game</button>
           <button id="try-look" class="btn" type="button">Try a 20-second look</button>
-          <span id="cta-note" class="cta-note">You + 2 AI players &middot; 3 real agent runs &middot; about 5 minutes</span>
+          <span id="cta-note" class="cta-note" hidden>You + 2 AI players &middot; 3 real agent runs &middot; about 5 minutes</span>
         </div>
-        <p id="live-msg" class="live-msg" hidden></p>
+        <p id="live-msg" class="live-msg">Live games are paused to keep the site up for judging. Every reel below was played for real; each card is the actual site an Agent Runner built.</p>
       </div>
     </div>
 
@@ -45,7 +45,7 @@
         <h2 id="reels-h">Every game, every site</h2>
         <span id="reel-count" class="count"></span>
       </div>
-      <p class="muted">Nothing here is staged. Each card is a screenshot of the Deploy Preview a real agent run produced; click it to open the live site. The diff button shows exactly what the agent changed.</p>
+      <p class="muted">Every card is a screenshot of the Deploy Preview a real agent run produced; click it to open the live site. The diff button shows exactly what the agent changed. The replay above is fast-forwarded; the times shown are the real ones. Vote &ldquo;Best mutation&rdquo; for the deploy that bent the message most.</p>
       <div id="reel-list" class="reel-list"><p class="muted">Loading reels&hellip;</p></div>
     </section>
   </section>

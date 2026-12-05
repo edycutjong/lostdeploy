@@ -6,8 +6,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const short = (id) => (id ? `${id.slice(0, 8)}…` : "");
-const fmtDay = (ms) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-const fmtWhen = (ms) => new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+const fmtDay = (ms) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const fmtWhen = (ms) => new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
 const host = (url) => {
   try {
     return new URL(url).host;
@@ -19,7 +19,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const KIND = {
-  seed: { label: "House game", note: "all three seats played by AI players" },
+  seed: { label: "House game", note: "all three seats AI players" },
   live: { label: "Live game", note: "line 1 written by a visitor" },
   test: { label: "Launch test", note: "line 1 written by our build script" },
 };
@@ -52,15 +52,15 @@ export function reelCount() {
 }
 
 // ---------------- site thumbnail ----------------
-function siteThumb(link, { big = false } = {}) {
+function siteThumb(link, { eager = false } = {}) {
   const r = link.run || {};
   if (r.state !== "done") {
     return `<div class="thumb lost-thumb"><b>The message got lost in deploy.</b><small>${esc(r.reason || "no preview")}${r.id ? ` · run ${esc(short(r.id))}` : ""}</small></div>`;
   }
   const shot = shotFor(r.id);
-  const alt = `Screenshot of “${link.siteTitle || "the site"}”, the real Deploy Preview from run ${r.id}`;
+  const alt = `Screenshot: ${link.siteTitle || "the site"} (${host(r.previewUrl)})`;
   const media = shot
-    ? `<img src="${shot}" alt="${esc(alt)}" width="640" height="400" ${big ? "" : 'loading="lazy"'} decoding="async">`
+    ? `<img src="${shot}" alt="${esc(alt)}" width="640" height="400" ${eager ? "" : 'loading="lazy"'} decoding="async">`
     : `<iframe tabindex="-1" loading="lazy" title="${esc(link.siteTitle || "site")}" sandbox="allow-scripts" src="/api/look/${esc(r.id)}"></iframe>`;
   return `<a class="thumb" href="${esc(r.previewUrl)}" target="_blank" rel="noopener" title="Open the real site: ${esc(host(r.previewUrl))}">${media}<span class="thumb-url">${esc(host(r.previewUrl))} <span aria-hidden="true">↗</span></span></a>`;
 }
@@ -77,17 +77,17 @@ function theatreMarkup(reel) {
   const tabs = reel.chains
     .map((ch, c) => {
       const first = ch.links[0];
-      return `<button class="th-tab" role="tab" type="button" data-chain="${c}" aria-selected="${c === 0}">
+      return `<button class="th-tab" type="button" data-chain="${c}" aria-pressed="${c === 0}">
         <span class="avatar sm ${esc(reel.seats[first?.seat]?.persona || "")}">${initial(first?.author)}</span>
         <span>&ldquo;${esc((first?.line || "").slice(0, 42))}${(first?.line || "").length > 42 ? "…" : ""}&rdquo;</span></button>`;
     })
     .join("");
   const k = KIND[reel.kind] || KIND.live;
   return `<div class="th-head">
-      <p class="th-kicker"><span class="rec" aria-hidden="true"></span> Replay of a real game &middot; <b>${esc(fmtWhen(reel.playedAt))}</b> &middot; ${reel.reveal?.runCount ?? 0} Agent Runner deploys &middot; ${esc(k.label)}, ${esc(k.note)}</p>
+      <p class="th-kicker"><span class="rec" aria-hidden="true"></span> Fast-forward replay of a real game, real run times &middot; <b>${esc(fmtWhen(reel.playedAt))}</b> &middot; ${reel.reveal?.runCount ?? 0} Agent Runner deploys &middot; ${esc(k.label)}, ${esc(k.note)}</p>
       <div class="th-controls">
-        ${reel.chains.length > 1 ? `<div class="th-tabs" role="tablist" aria-label="Chains in this game">${tabs}</div>` : ""}
-        <button class="btn ghost small" id="th-pause" type="button" aria-pressed="false">Pause</button>
+        ${reel.chains.length > 1 ? `<div class="th-tabs" role="group" aria-label="Chains in this game">${tabs}</div>` : ""}
+        <button class="btn ghost small" id="th-pause" type="button">Pause</button>
       </div>
     </div>
     <ol class="th-strip" id="th-strip"></ol>
@@ -106,13 +106,13 @@ function stripMarkup(reel, c) {
         ${i > 0 ? `<div class="th-look" aria-hidden="true"><span class="eye">◉</span> 20-second look at site ${i}, never the words</div>` : ""}
         <div class="th-line">
           <small><span class="avatar sm ${esc(seat.persona || "")}">${initial(l.author)}</span> ${esc(l.author)} &middot; ${esc(byLabel(reel, l))}${i > 0 && prev ? " &middot; only saw the site" : ""}</small>
-          <p class="typed" aria-label="${esc(l.line)}"><span aria-hidden="true" data-text="${esc(l.line)}">&ldquo;${esc(l.line)}&rdquo;</span></p>
+          <p class="typed"><span class="sr-only">&ldquo;${esc(l.line)}&rdquo;</span><span aria-hidden="true" data-text="${esc(l.line)}">&ldquo;${esc(l.line)}&rdquo;</span></p>
         </div>
         <div class="th-build">
           <span class="th-bar"><i></i></span>
-          <small><code>run ${esc(short(r.id))}</code> ${r.state === "done" ? `&middot; built in ${secs ?? "?"} s` : "&middot; lost"}${r.credits != null ? ` &middot; ${Number(r.credits).toFixed(2)} credits` : ""}</small>
+          <small><code title="run ${esc(r.id)}">run ${esc(short(r.id))}</code> ${r.state === "done" ? `&middot; built in ${secs ?? "?"} s` : "&middot; lost"}${r.credits != null ? ` &middot; ${Number(r.credits).toFixed(2)} credits` : ""}</small>
         </div>
-        <div class="th-site">${siteThumb(l, { big: c === 0 })}
+        <div class="th-site">${siteThumb(l, { eager: true })}
           <div class="th-site-meta"><b>${esc(l.siteTitle || (r.state === "done" ? "Untitled" : ""))}</b>${diffBadge(r)}</div>
         </div>
       </li>`;
@@ -136,7 +136,7 @@ function setStep(strip, i, state) {
 }
 
 async function typeLine(li, token) {
-  const span = $(".typed span", li);
+  const span = $(".typed span[data-text]", li);
   const full = span.dataset.text;
   for (let n = 0; n <= full.length; n += Math.max(1, Math.round(full.length / 28))) {
     if (token !== theatre.token) return;
@@ -158,16 +158,20 @@ async function playChain(token) {
   strip.style.setProperty("--cols", reel.chains[c].links.length);
   strip.dataset.cols = String(reel.chains[c].links.length);
   drift.innerHTML = driftMarkup(reel, c, -1);
-  $$(".th-tab").forEach((t) => t.setAttribute("aria-selected", String(Number(t.dataset.chain) === c)));
+  $$(".th-tab").forEach((t) => t.setAttribute("aria-pressed", String(Number(t.dataset.chain) === c)));
   const links = reel.chains[c].links;
   if (reduced.matches) {
     links.forEach((_, i) => setStep(strip, i, "live"));
     drift.innerHTML = driftMarkup(reel, c, links.length - 1);
     return;
   }
-  links.forEach((_, i) => setStep(strip, i, "waiting"));
-  $$(".typed span", strip).forEach((sp) => (sp.textContent = ""));
-  for (let i = 0; i < links.length; i++) {
+  links.forEach((_, i) => setStep(strip, i, i === 0 ? (links[0].run?.state === "done" ? "live" : "lost") : "waiting"));
+  $$(".typed span[data-text]", strip).forEach((sp, i) => {
+    if (i > 0) sp.textContent = "";
+  });
+  drift.innerHTML = driftMarkup(reel, c, 0);
+  await sleep(1400);
+  for (let i = 1; i < links.length; i++) {
     const li = strip.children[i];
     if (i > 0) {
       setStep(strip, i - 1, "looked");
@@ -207,7 +211,6 @@ export function showInTheatre(reel, chain = 0) {
   $("#th-pause").addEventListener("click", (e) => {
     theatre.paused = !theatre.paused;
     e.currentTarget.textContent = theatre.paused ? "Play" : "Pause";
-    e.currentTarget.setAttribute("aria-pressed", String(theatre.paused));
     el.classList.toggle("paused", theatre.paused);
   });
   $$(".th-tab", el).forEach((t) =>
@@ -233,7 +236,7 @@ function mergedVotes(r) {
   return out;
 }
 
-function reelBlock(r) {
+function reelBlock(r, idx = 9) {
   const k = KIND[r.kind] || KIND.live;
   const votes = mergedVotes(r);
   const mine = localStorage.getItem(voteKeyStore(r.id));
@@ -247,8 +250,8 @@ function reelBlock(r) {
             : "";
           return `<li class="cell">
             <p class="cell-line"><span class="avatar xs ${esc(r.seats[l.seat]?.persona || "")}">${initial(l.author)}</span> &ldquo;${esc(l.line)}&rdquo;</p>
-            ${siteThumb(l)}
-            <div class="cell-meta"><b>${esc(l.siteTitle || "")}</b><small><code>run ${esc(short(l.run?.id))}</code>${l.run?.durationMs ? ` · ${Math.round(l.run.durationMs / 1000)} s` : ""}</small>${diffBadge(l.run)}${vote}</div>
+            ${siteThumb(l, { eager: idx < 2 })}
+            <div class="cell-meta"><b>${esc(l.siteTitle || "")}</b><small><code title="run ${esc(l.run?.id)}">run ${esc(short(l.run?.id))}</code>${l.run?.durationMs ? ` · ${Math.round(l.run.durationMs / 1000)} s` : ""}</small>${diffBadge(l.run)}${vote}</div>
           </li>`;
         })
         .join("");
@@ -283,7 +286,7 @@ function renderList() {
     list.innerHTML = `<p class="muted">No reels yet. The first live game lands here.</p>`;
     return;
   }
-  list.innerHTML = reels.map(reelBlock).join("");
+  list.innerHTML = reels.map((r, i) => reelBlock(r, i)).join("");
   const n = $("#reel-count");
   if (n) n.textContent = `${reels.length} ${reels.length === 1 ? "game" : "games"} · ${reels.reduce((a, r) => a + (r.reveal?.runCount || 0), 0)} real deploys`;
 }
@@ -356,10 +359,16 @@ function wire() {
   });
 }
 
+let featuredReel = null;
+export function restartFeatured() {
+  if (featuredReel) showInTheatre(featuredReel);
+}
+
 export function initGallery() {
   wire();
   const want = new URLSearchParams(location.search).get("reel");
   const featured = reels.find((r) => r.id === want) || reels.find((r) => r.id === inline.featured) || reels[0];
+  featuredReel = featured;
   if (featured) showInTheatre(featured);
   renderList();
   reduced.addEventListener?.("change", () => theatre.reel && showInTheatre(theatre.reel, theatre.chain));

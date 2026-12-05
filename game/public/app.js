@@ -1,5 +1,5 @@
 // Lost in Deploy client: home + reels, and the live table over WebSocket.
-import { allReels, initGallery, playDays, reelCount } from "./reels.js";
+import { allReels, initGallery, playDays, restartFeatured } from "./reels.js";
 import { initLookRound } from "./lookround.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -37,6 +37,16 @@ async function api(path, opts, { overlay = false } = {}) {
 }
 
 let liveOpen = null;
+// Closed is the default (it is what the static HTML says); the button only opens a table
+// once the server has said the live table is open.
+function closedText(live = {}) {
+  const days = playDays();
+  const when = days.length ? ` on ${days.join(" and ")} (UTC)` : "";
+  return live.code && !["killswitch", "not-configured"].includes(live.code) && live.message
+    ? live.message
+    : `Live games are paused to keep the site up for judging. Every reel below was played for real${when}; each card is the actual site an Agent Runner built.`;
+}
+let statusPromise = null;
 async function refreshStatus() {
   const { body } = await api("/api/status");
   const live = body.live || { open: false };
@@ -46,18 +56,9 @@ async function refreshStatus() {
   pill.className = `pill ${live.open ? "on" : "off"}`;
   const msg = $("#live-msg");
   msg.hidden = live.open;
-  if (!live.open) {
-    const days = playDays();
-    const when = days.length ? ` on ${days.join(" and ")}` : "";
-    msg.textContent =
-      live.code === "killswitch" || live.code === "not-configured"
-        ? `Live games are paused to keep the site up for judging. Every reel below was played for real${when}: each card is the actual site an Agent Runner built.`
-        : live.message || "Live games are paused. Every reel below was played for real.";
-  }
+  $("#cta-note").hidden = !live.open;
+  if (!live.open) msg.textContent = closedText(live);
   $("#play").textContent = live.open ? "Play Express" : "Watch a real game";
-  $("#cta-note").textContent = live.open
-    ? "You + 2 AI players \u00b7 3 real agent runs \u00b7 about 5 minutes"
-    : `${reelCount()} played ${reelCount() === 1 ? "game" : "games"} below \u00b7 replayed from real run data`;
   return live;
 }
 
@@ -314,7 +315,9 @@ function renderTrack() {
 
 // ---------- boot ----------
 $("#play").addEventListener("click", async () => {
-  if (liveOpen === false) {
+  if (liveOpen === null && statusPromise) await statusPromise.catch(() => {});
+  if (liveOpen !== true) {
+    restartFeatured();
     $("#theatre").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     return;
   }
@@ -334,6 +337,8 @@ const params = new URLSearchParams(location.search);
 if (params.get("room")) openRoom(params.get("room"));
 else initGallery();
 initLookRound(allReels);
-refreshStatus().catch(() => {
-  $("#live-pill").textContent = "Game server unreachable";
+$("#live-msg").textContent = closedText();
+statusPromise = refreshStatus();
+statusPromise.catch(() => {
+  liveOpen = false;
 });
