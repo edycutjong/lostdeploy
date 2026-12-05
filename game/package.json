@@ -1,0 +1,14 @@
+{
+  "name": "lostdeploy-game",
+  "private": true,
+  "type": "module",
+  "description": "Lost in Deploy: website telephone where every message is a real Netlify Agent Runner deploy preview.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12",
+    "@netlify/server": "^0.1.6"
+  }
+}

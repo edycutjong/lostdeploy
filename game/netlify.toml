@@ -1,0 +1,12 @@
+# Lost in Deploy game site: static shell in public/, game server in netlify/server/ (Netlify Server).
+[build]
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
