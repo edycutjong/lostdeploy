@@ -44,13 +44,12 @@ function closedText(live = {}) {
   const when = days.length ? ` on ${days.join(" and ")}` : "";
   return live.code && !["killswitch", "not-configured"].includes(live.code) && live.message
     ? live.message
-    : `Live games are paused while the site is judged (Free plan: every game spends real credits, one agent run at a time). Every reel here was played for real${when}.`;
+    : `Live games are paused during judging to protect our Free-plan credits. Every reel here is a real game, played${when}.`;
 }
 let statusPromise = null;
 function setClosed(live) {
   const msg = $("#live-msg");
-  msg.innerHTML = `<span class="lm-long"></span><span class="lm-short">Live games are paused while judged (Free plan: credits per game, one agent run at a time). Every reel below was played for real.</span>`;
-  msg.querySelector(".lm-long").textContent = closedText(live);
+  msg.textContent = closedText(live);
 }
 async function refreshStatus() {
   const { body } = await api("/api/status");

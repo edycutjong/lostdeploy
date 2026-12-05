@@ -84,7 +84,7 @@ function theatreMarkup(reel) {
     .join("");
   const k = KIND[reel.kind] || KIND.live;
   return `<div class="th-head">
-      <p class="th-kicker"><span class="rec" aria-hidden="true"></span> <span class="k-long">Fast-forward replay of a real game, real run times &middot; </span><span class="k-short">Real game, fast-forward &middot; </span><b>${esc(fmtWhen(reel.playedAt))}</b><span class="k-more"> &middot; ${reel.reveal?.runCount ?? 0} Agent Runner deploys &middot; ${esc(k.label)}<span class="k-note">, ${esc(k.note)}</span></span></p>
+      <p class="th-kicker"><span class="rec" aria-hidden="true"></span> <span class="k-long">A whole game, fast-forwarded (real run times) &middot; </span><span class="k-short">Real game, fast-forward &middot; </span><b>${esc(fmtWhen(reel.playedAt))}</b><span class="k-more"> &middot; ${reel.reveal?.runCount ?? 0} Agent Runner deploys &middot; ${esc(k.label)}<span class="k-note">, ${esc(k.note)}</span></span></p>
       <div class="th-controls">
         ${reel.chains.length > 1 ? `<div class="th-tabs" role="group" aria-label="Chains in this game">${tabs}</div>` : ""}
         <button class="btn ghost small" id="th-pause" type="button">Pause</button>
@@ -135,7 +135,7 @@ function setStep(strip, i, state) {
   if (!li) return;
   li.dataset.state = state;
   if ((state === "looking" || state === "typing") && strip.scrollWidth > strip.clientWidth + 4) {
-    strip.scrollTo({ left: li.offsetLeft - (strip.clientWidth - li.clientWidth) / 2, behavior: reduced.matches ? "auto" : "smooth" });
+    strip.scrollTo({ left: li.offsetLeft, behavior: reduced.matches ? "auto" : "smooth" });
   }
 }
 
@@ -327,8 +327,14 @@ function wire() {
     (e) => {
       const img = e.target;
       if (img?.tagName !== "IMG") return;
-      const box = img.closest(".thumb, .pf-shot, .pf-mini");
+      const box = img.closest(".thumb, .rung-shot");
       if (!box) return;
+      // one retry for a transient network blip, then an honest fallback that still links to the real site
+      if (!img.dataset.retried) {
+        img.dataset.retried = "1";
+        img.src = `${img.getAttribute("src")}?r=1`;
+        return;
+      }
       box.classList.add("noshot");
       img.remove();
     },
@@ -412,39 +418,54 @@ function markWords(line, test) {
 function proofMarkup(p) {
   const { r, c, d, last } = p;
   const links = r.chains[c].links;
-  const first = links[0];
-  const end = links[links.length - 1];
   const firstSet = new Set(d.firstWords || []);
-  const aliveSet = new Set(last.alive || []);
-  const aliveStems = new Set((last.alive || []).map(stem));
-  const lineIn = markWords(first.line, (w) => {
-    const k = w.toLowerCase().replace(/'/g, "");
-    return firstSet.has(k) ? (aliveSet.has(k) ? "live" : "gone") : null;
-  });
-  const lineOut = markWords(end.line, (w) => (aliveStems.has(stem(w)) ? "live" : null));
-  const shotLink = (l, i, cls) => {
-    const shot = shotFor(l.run?.id);
-    return `<a class="${cls}" href="${esc(l.run.previewUrl)}" target="_blank" rel="noopener" title="Open site ${i + 1}: ${esc(l.siteTitle || host(l.run.previewUrl))}">${shot ? `<img src="${shot}" alt="Site ${i + 1}: ${esc(l.siteTitle || "")}" width="640" height="400" decoding="async">` : ""}<span>site ${i + 1}</span></a>`;
-  };
-  const mids = links.slice(1, -1).map((l, k) => `<li style="--i:${k + 1}">${shotLink(l, k + 1, "pf-mini")}</li>`).join("");
-  const seat = (l) => r.seats[l.seat] || {};
-  return `<figcaption class="proof-cap"><span class="label">One real chain</span><span>${links.length} Agent Runner deploys &middot; ${esc((KIND[r.kind] || KIND.live).label.toLowerCase())} &middot; ${esc(fmtDay(r.playedAt))}</span></figcaption>
-    <div class="pf">
-      <div class="note note-in"><small><span class="avatar sm ${esc(seat(first).persona || "")}">${initial(first.author)}</span> Line 1 &middot; ${esc(first.author)}</small><p>&ldquo;${lineIn}&rdquo;</p></div>
-      <span class="pf-arrow" aria-hidden="true">&rarr;</span>
-      <div class="note note-out"><small><span class="avatar sm ${esc(seat(end).persona || "")}">${initial(end.author)}</span> Line ${links.length} &middot; ${esc(end.author)}, after 20 s on site ${links.length - 1}</small><p>&ldquo;${lineOut}&rdquo;</p></div>
-      <div class="pf-first" style="--i:0">${shotLink(first, 0, "pf-shot")}</div>
-      <ol class="pf-mid" aria-label="Sites ${links.length > 2 ? `2 to ${links.length - 1}` : ""} in between">${mids}</ol>
-      <div class="pf-last" style="--i:${links.length}">${shotLink(end, links.length - 1, "pf-shot")}</div>
-    </div>
-    <div class="proof-foot"><p class="verdict"><b>${last.alive.length}/${last.total}</b> words of line 1 still on site ${links.length}</p><button class="btn small" type="button" data-replay="${esc(r.id)}" data-chain="${c}">Replay this chain</button></div>`;
+  const firstStems = new Set((d.firstWords || []).map(stem));
+  const aliveEnd = new Set(last.alive || []);
+  const n = links.length;
+  const allAi = (r.seats || []).every((x) => x.kind === "ai");
+  const rungs = links
+    .map((l, i) => {
+      const seat = r.seats[l.seat] || {};
+      const step = d.drift?.[i];
+      const shot = shotFor(l.run?.id);
+      // line 1: the words that died by the last site get struck; later lines: line-1 key words they still carry
+      const text =
+        i === 0
+          ? markWords(l.line, (w) => {
+              const k = w.toLowerCase().replace(/'/g, "");
+              return firstSet.has(k) ? (aliveEnd.has(k) ? "live" : "gone") : null;
+            })
+          : markWords(l.line, (w) => (firstStems.has(stem(w)) ? "live" : null));
+      const who = `${l.author}${l.by === "ai" ? " (AI)" : ""}, line ${i + 1}`;
+      return `<li class="rung${i === 0 ? " first" : ""}${i === n - 1 ? " last" : ""}" style="--i:${i}">
+        <a class="rung-shot" href="${esc(l.run.previewUrl)}" target="_blank" rel="noopener" title="Open site ${i + 1}: ${esc(l.siteTitle || host(l.run.previewUrl))}">${shot ? `<img src="${shot}" alt="" width="640" height="400" decoding="async">` : ""}<span>site ${i + 1}</span></a>
+        <p class="rung-line"><span class="avatar sm ${esc(seat.persona || "")}" title="${esc(who)}" aria-hidden="true">${initial(l.author)}</span><span class="sr-only">${esc(who)}: </span>&ldquo;${text}&rdquo;</p>
+        ${step ? `<span class="rung-score" title="Key words of line 1 found on site ${i + 1}">${step.alive.length}/${step.total}</span>` : ""}
+      </li>`;
+    })
+    .join("");
+  return `<figcaption class="proof-cap"><span class="label">One real chain</span><span>${n} Agent Runner deploys &middot; ${esc((KIND[r.kind] || KIND.live).label.toLowerCase())}${allAi ? ", all players AI" : ""} &middot; ${esc(fmtDay(r.playedAt))}</span></figcaption>
+    <ol class="ladder" aria-label="Each line, and the real site an Agent Runner built from it">${rungs}</ol>
+    <div class="proof-foot"><p class="verdict"><b>${last.alive.length}/${last.total}</b> <span>key words of line 1 still on site ${n}</span></p><button class="btn small" type="button" data-replay="${esc(r.id)}" data-chain="${c}">Replay this chain</button></div>`;
 }
+let proofIO = null;
 function renderProof() {
   const p = proofPick();
   $$("[data-proof]").forEach((el) => {
     if (!p) return (el.hidden = true);
     el.innerHTML = proofMarkup(p);
+    el.style.setProperty("--n", String(p.r.chains[p.c].links.length));
     el.hidden = false;
+    // Motion only when allowed, and only once the card is on screen; the resting state is the full card.
+    if (reduced.matches) return;
+    el.classList.add("armed");
+    if (!("IntersectionObserver" in window)) return el.classList.add("go");
+    proofIO?.disconnect();
+    proofIO = new IntersectionObserver(
+      (es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add("go"), proofIO.unobserve(e.target))),
+      { threshold: 0.35 }
+    );
+    proofIO.observe(el);
   });
 }
 
@@ -456,7 +477,7 @@ function renderHood() {
     const secs = runs.map((x) => Math.round(x.durationMs / 1000)).filter(Number.isFinite).sort((a, b) => a - b);
     const cr = runs.map((x) => Number(x.credits)).filter(Number.isFinite).sort((a, b) => a - b);
     const med = secs[Math.floor((secs.length - 1) / 2)];
-    el.innerHTML = `Measured on the ${runs.length} runs shown on this page: built in <b>${secs[0]}&ndash;${secs[secs.length - 1]} s</b> (median ${med} s), <b>${cr[0].toFixed(2)}&ndash;${cr[cr.length - 1].toFixed(2)} credits</b> each, every one a live Deploy Preview.`;
+    el.innerHTML = `Measured on the ${runs.length} runs shown on this page: built in <b>${secs[0]}&ndash;${secs[secs.length - 1]} s</b> (median ${med} s), <b>${cr[0].toFixed(2)}&ndash;${cr[cr.length - 1].toFixed(2)} inference credits</b> each, every one a live Deploy Preview.`;
   }
   const f = featuredReel?.chains?.[0]?.links?.[0]?.run;
   const d = $("#hood-diff");
