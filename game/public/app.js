@@ -47,6 +47,11 @@ function closedText(live = {}) {
     : `Live games are paused to keep the site up for judging. Every reel below was played for real${when}; each card is the actual site an Agent Runner built.`;
 }
 let statusPromise = null;
+function setClosed(live) {
+  const msg = $("#live-msg");
+  msg.innerHTML = `<span class="lm-long"></span><span class="lm-short">Live games are paused for judging. Every reel below was played for real.</span>`;
+  msg.querySelector(".lm-long").textContent = closedText(live);
+}
 async function refreshStatus() {
   const { body } = await api("/api/status");
   const live = body.live || { open: false };
@@ -57,7 +62,7 @@ async function refreshStatus() {
   const msg = $("#live-msg");
   msg.hidden = live.open;
   $("#cta-note").hidden = !live.open;
-  if (!live.open) msg.textContent = closedText(live);
+  if (!live.open) setClosed(live);
   $("#play").textContent = live.open ? "Play Express" : "Watch a real game";
   return live;
 }
@@ -315,7 +320,7 @@ function renderTrack() {
 
 // ---------- boot ----------
 $("#play").addEventListener("click", async () => {
-  if (liveOpen === null && statusPromise) await statusPromise.catch(() => {});
+  // Unknown (server still waking) counts as closed: the replay is the answer, no waiting.
   if (liveOpen !== true) {
     restartFeatured();
     $("#theatre").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
@@ -337,7 +342,7 @@ const params = new URLSearchParams(location.search);
 if (params.get("room")) openRoom(params.get("room"));
 else initGallery();
 initLookRound(allReels);
-$("#live-msg").textContent = closedText();
+setClosed();
 statusPromise = refreshStatus();
 statusPromise.catch(() => {
   liveOpen = false;

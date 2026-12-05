@@ -342,3 +342,26 @@ body { padding-bottom: 56px; }
   .th-controls #th-pause { margin-left: auto; flex: 0 0 auto; }
   .th-kicker { font-size: .8rem; }
 }
+
+/* ---------- P1b round 2: mobile first screen ---------- */
+.lede-short, .lm-short { display: none; }
+@media (max-width: 720px) {
+  .lede-short { display: block; margin: 0 0 14px; font-size: 1rem; }
+  .lm-long { display: none; }
+  .lm-short { display: inline; }
+  .live-msg { font-size: .84rem; margin-top: 10px; }
+  .k-note { display: none; }
+  .theatre { margin-top: 4px; }
+  .th-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 14px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .th-strip::-webkit-scrollbar { display: none; }
+  .th-step { flex: 0 0 86%; scroll-snap-align: center; }
+  .th-step + .th-step::before { left: -14px; top: 62%; width: 14px; height: 3px; background: repeating-linear-gradient(90deg, #ffd23f 0 6px, transparent 6px 10px); }
+  .th-line { min-height: 0; }
+}
+.full-id { word-break: break-all; font-size: .72rem; }
+@media (max-width: 720px) {
+  .cta-row { flex-wrap: nowrap; gap: 8px; }
+  .cta-row .btn { padding: 10px 12px; font-size: .9rem; flex: 1 1 auto; justify-content: center; white-space: nowrap; }
+  .hero h1 { margin-bottom: 10px; }
+}
+@media (max-width: 340px) { .cta-row { flex-wrap: wrap; } }

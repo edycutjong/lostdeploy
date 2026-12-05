@@ -60,7 +60,7 @@ function siteThumb(link, { eager = false } = {}) {
   const shot = shotFor(r.id);
   const alt = `Screenshot: ${link.siteTitle || "the site"} (${host(r.previewUrl)})`;
   const media = shot
-    ? `<img src="${shot}" alt="${esc(alt)}" width="640" height="400" ${eager ? "" : 'loading="lazy"'} decoding="async">`
+    ? `<img src="${shot}" alt="${esc(alt)}" width="640" height="400" decoding="async">`
     : `<iframe tabindex="-1" loading="lazy" title="${esc(link.siteTitle || "site")}" sandbox="allow-scripts" src="/api/look/${esc(r.id)}"></iframe>`;
   return `<a class="thumb" href="${esc(r.previewUrl)}" target="_blank" rel="noopener" title="Open the real site: ${esc(host(r.previewUrl))}">${media}<span class="thumb-url">${esc(host(r.previewUrl))} <span aria-hidden="true">↗</span></span></a>`;
 }
@@ -84,7 +84,7 @@ function theatreMarkup(reel) {
     .join("");
   const k = KIND[reel.kind] || KIND.live;
   return `<div class="th-head">
-      <p class="th-kicker"><span class="rec" aria-hidden="true"></span> Fast-forward replay of a real game, real run times &middot; <b>${esc(fmtWhen(reel.playedAt))}</b> &middot; ${reel.reveal?.runCount ?? 0} Agent Runner deploys &middot; ${esc(k.label)}, ${esc(k.note)}</p>
+      <p class="th-kicker"><span class="rec" aria-hidden="true"></span> Fast-forward replay of a real game, real run times &middot; <b>${esc(fmtWhen(reel.playedAt))}</b> &middot; ${reel.reveal?.runCount ?? 0} Agent Runner deploys &middot; ${esc(k.label)}<span class="k-note">, ${esc(k.note)}</span></p>
       <div class="th-controls">
         ${reel.chains.length > 1 ? `<div class="th-tabs" role="group" aria-label="Chains in this game">${tabs}</div>` : ""}
         <button class="btn ghost small" id="th-pause" type="button">Pause</button>
@@ -132,7 +132,11 @@ function driftMarkup(reel, c, upto) {
 
 function setStep(strip, i, state) {
   const li = strip.children[i];
-  if (li) li.dataset.state = state;
+  if (!li) return;
+  li.dataset.state = state;
+  if ((state === "looking" || state === "typing") && strip.scrollWidth > strip.clientWidth + 4) {
+    strip.scrollTo({ left: li.offsetLeft - (strip.clientWidth - li.clientWidth) / 2, behavior: reduced.matches ? "auto" : "smooth" });
+  }
 }
 
 async function typeLine(li, token) {
@@ -155,6 +159,7 @@ async function playChain(token) {
   const strip = $("#th-strip");
   const drift = $("#th-drift");
   strip.innerHTML = stripMarkup(reel, c);
+  strip.scrollLeft = 0;
   strip.style.setProperty("--cols", reel.chains[c].links.length);
   strip.dataset.cols = String(reel.chains[c].links.length);
   drift.innerHTML = driftMarkup(reel, c, -1);
@@ -251,7 +256,7 @@ function reelBlock(r, idx = 9) {
           return `<li class="cell">
             <p class="cell-line"><span class="avatar xs ${esc(r.seats[l.seat]?.persona || "")}">${initial(l.author)}</span> &ldquo;${esc(l.line)}&rdquo;</p>
             ${siteThumb(l, { eager: idx < 2 })}
-            <div class="cell-meta"><b>${esc(l.siteTitle || "")}</b><small><code title="run ${esc(l.run?.id)}">run ${esc(short(l.run?.id))}</code>${l.run?.durationMs ? ` · ${Math.round(l.run.durationMs / 1000)} s` : ""}</small>${diffBadge(l.run)}${vote}</div>
+            <div class="cell-meta"><b>${esc(l.siteTitle || "")}</b><small><code class="full-id">run ${esc(l.run?.id || "")}</code>${l.run?.durationMs ? ` · ${Math.round(l.run.durationMs / 1000)} s` : ""}</small>${diffBadge(l.run)}${vote}</div>
           </li>`;
         })
         .join("");
