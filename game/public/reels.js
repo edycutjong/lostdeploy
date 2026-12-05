@@ -103,7 +103,7 @@ function stripMarkup(reel, c) {
       const secs = r.durationMs ? Math.round(r.durationMs / 1000) : null;
       const prev = ch.links[i - 1];
       return `<li class="th-step" data-i="${i}">
-        ${i > 0 ? `<div class="th-look" aria-hidden="true"><span class="eye">◉</span> ${l.by === "ai" ? `reads site ${i}&rsquo;s text, never the line` : `20-second look at site ${i}, never the words`}</div>` : ""}
+        ${i > 0 ? `<div class="th-look" aria-hidden="true"><span class="eye">◉</span> ${l.by === "ai" ? `reads site ${i}&rsquo;s text only` : `20-second look at site ${i}, never the words`}</div>` : ""}
         <div class="th-line">
           <small><span class="avatar sm ${esc(seat.persona || "")}">${initial(l.author)}</span> ${esc(l.author)} &middot; ${esc(byLabel(reel, l))}${i > 0 && prev ? (l.by === "ai" ? " &middot; read only the site&rsquo;s text" : " &middot; only saw the site") : ""}</small>
           <p class="typed"${i > 0 ? ` data-wait="Waits for site ${i}"` : ""}><span class="sr-only">&ldquo;${esc(l.line)}&rdquo;</span><span aria-hidden="true" data-text="${esc(l.line)}">&ldquo;${esc(l.line)}&rdquo;</span></p>
@@ -419,14 +419,13 @@ function proofMarkup(p) {
   const { r, c, d, last } = p;
   const links = r.chains[c].links;
   const firstSet = new Set(d.firstWords || []);
+  const firstStems = new Set((d.firstWords || []).map(stem));
   const aliveEnd = new Set(last.alive || []);
   const n = links.length;
   const allAi = (r.seats || []).every((x) => x.kind === "ai");
   const rungs = links
     .map((l, i) => {
       const seat = r.seats[l.seat] || {};
-      const step = d.drift?.[i];
-      const onSite = new Set((step?.alive || []).map(stem));
       const shot = shotFor(l.run?.id);
       // line 1: the words that died by the last site get struck; later lines: line-1 key words they still carry
       const text =
@@ -435,18 +434,17 @@ function proofMarkup(p) {
               const k = w.toLowerCase().replace(/'/g, "");
               return firstSet.has(k) ? (aliveEnd.has(k) ? "live" : "gone") : null;
             })
-          : markWords(l.line, (w) => (onSite.has(stem(w)) ? "live" : null));
+          : markWords(l.line, (w) => (firstStems.has(stem(w)) ? "live" : null));
       const who = `${l.author}${l.by === "ai" ? " (AI)" : ""}, line ${i + 1}`;
       return `<li class="rung${i === 0 ? " first" : ""}${i === n - 1 ? " last" : ""}" style="--i:${i}">
         <a class="rung-shot" href="${esc(l.run.previewUrl)}" target="_blank" rel="noopener" title="Open site ${i + 1}: ${esc(l.siteTitle || host(l.run.previewUrl))}">${shot ? `<img src="${shot}" alt="" width="640" height="400" decoding="async">` : ""}<span>site ${i + 1}</span></a>
         <p class="rung-line"><span class="avatar sm ${esc(seat.persona || "")}" title="${esc(who)}" aria-hidden="true">${initial(l.author)}</span><span class="sr-only">${esc(who)}: </span>&ldquo;${text}&rdquo;</p>
-        ${step ? `<span class="rung-score" title="Key words of line 1 found on site ${i + 1}'s page">${step.alive.length}/${step.total}</span>` : ""}
       </li>`;
     })
     .join("");
   return `<figcaption class="proof-cap"><span class="label">One real chain</span><span>${n} Agent Runner deploys &middot; ${esc((KIND[r.kind] || KIND.live).label.toLowerCase())}${allAi ? ", all players AI" : ""} &middot; ${esc(fmtDay(r.playedAt))}</span></figcaption>
     <ol class="ladder" aria-label="Each line, and the real site an Agent Runner built from it">${rungs}</ol>
-    <p class="ladder-key"><span><mark class="w live">green</mark> a key word of line 1 still on that row&rsquo;s site</span><span><s class="w gone key">struck</s> gone by site ${n}</span><span><b class="rung-score">n/${last.total}</b> key words found on that site&rsquo;s page</span></p>
+    <p class="ladder-key"><span><mark class="w live">green</mark> line 1&rsquo;s key words, still there</span><span><s class="w gone key">struck</s> gone by site ${n}</span></p>
     <div class="proof-foot"><p class="verdict"><b>${last.alive.length}/${last.total}</b> <span>key words of line 1 still on site ${n}</span></p><button class="btn small" type="button" data-replay="${esc(r.id)}" data-chain="${c}">Replay this chain</button></div>`;
 }
 let proofIO = null;

@@ -562,3 +562,9 @@ s.w.gone::after { content: ""; position: absolute; left: -3px; right: -3px; top:
 .th-look { background: #ffd23f14; border-radius: 99px; padding: 1px 8px; }
 .rung-shot span { font-size: .66rem; }
 @media (max-width: 720px) { .rung-shot { min-height: 44px; } .rung-score { font-size: .74rem; } }
+/* round-3 fixes: no per-row chips; one-line legend */
+.rung { grid-template-columns: 74px minmax(0, 1fr); padding-right: 12px; }
+@media (max-width: 720px) { .rung { grid-template-columns: 62px minmax(0, 1fr); grid-template-areas: "shot line"; align-items: center; } }
+.diff-btn:active { transform: translateY(1px); background: #ffffff33; }
+.foot a:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; border-radius: 3px; }
+@media (max-width: 720px) { .ladder::before { top: 24px; bottom: 24px; } }
