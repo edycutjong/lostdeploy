@@ -1,4 +1,6 @@
 // Lost in Deploy client: home + reels, and the live table over WebSocket.
+import { allReels, initGallery, playDays, reelCount } from "./reels.js";
+import { initLookRound } from "./lookround.js";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const short = (id) => (id ? `${id.slice(0, 8)}…` : "");
@@ -21,8 +23,10 @@ let lastError = null;
 let draft = { text: "", bet: "" };
 
 // ---------- cold start ----------
-async function api(path, opts) {
-  const slow = setTimeout(() => ($("#waking").hidden = false), 600);
+// The "Waking the table…" card only shows for actions the player is waiting on (opening a
+// table); background calls (status, reels) never cover the gallery.
+async function api(path, opts, { overlay = false } = {}) {
+  const slow = overlay ? setTimeout(() => ($("#waking").hidden = false), 600) : null;
   try {
     const res = await fetch(path, opts);
     return { status: res.status, body: await res.json().catch(() => ({})) };
@@ -32,41 +36,29 @@ async function api(path, opts) {
   }
 }
 
+let liveOpen = null;
 async function refreshStatus() {
   const { body } = await api("/api/status");
   const live = body.live || { open: false };
+  liveOpen = !!live.open;
   const pill = $("#live-pill");
   pill.textContent = live.open ? "Live table open" : "Live games paused";
   pill.className = `pill ${live.open ? "on" : "off"}`;
   const msg = $("#live-msg");
   msg.hidden = live.open;
-  msg.textContent = live.message || "";
-  $("#play").textContent = live.open ? "Play Express" : "Open a table anyway";
-  return live;
-}
-
-// ---------- home / reels ----------
-async function loadReels() {
-  const { body } = await api("/api/reels");
-  const list = $("#reel-list");
-  const reels = body.reels || [];
-  if (!reels.length) {
-    list.innerHTML = `<p class="muted">No reels yet. The first live game lands here.</p>`;
-    return;
+  if (!live.open) {
+    const days = playDays();
+    const when = days.length ? ` on ${days.join(" and ")}` : "";
+    msg.textContent =
+      live.code === "killswitch" || live.code === "not-configured"
+        ? `Live games are paused to keep the site up for judging. Every reel below was played for real${when}: each card is the actual site an Agent Runner built.`
+        : live.message || "Live games are paused. Every reel below was played for real.";
   }
-  list.innerHTML = reels.map(reelCard).join("");
-}
-
-function reelCard(r) {
-  const ch = r.chains[0];
-  const first = ch?.links[0];
-  const last = [...(ch?.links || [])].reverse().find((l) => l.run?.state === "done");
-  return `<a class="reel-card" href="/?room=${esc(r.id)}">
-    <span class="reel-first">&ldquo;${esc(first?.line || "…")}&rdquo;</span>
-    <span class="reel-arrow">drifted into</span>
-    <span class="reel-last">${esc(last?.siteTitle || "a lost message")}</span>
-    <span class="reel-meta">${esc(fmtDate(r.playedAt))} &middot; ${r.reveal?.runCount ?? 0} agent runs</span>
-  </a>`;
+  $("#play").textContent = live.open ? "Play Express" : "Watch a real game";
+  $("#cta-note").textContent = live.open
+    ? "You + 2 AI players \u00b7 3 real agent runs \u00b7 about 5 minutes"
+    : `${reelCount()} played ${reelCount() === 1 ? "game" : "games"} below \u00b7 replayed from real run data`;
+  return live;
 }
 
 // ---------- room ----------
@@ -75,7 +67,7 @@ async function openRoom(id) {
   $("#room").hidden = false;
   $("#room-code").textContent = id;
   history.replaceState(null, "", `/?room=${id}`);
-  const { status, body } = await api(`/api/rooms/${id}?client=${clientId}`);
+  const { status, body } = await api(`/api/rooms/${id}?client=${clientId}`, undefined, { overlay: true });
   if (status !== 200) {
     $("#stage").innerHTML = `<div class="card warn">That table doesn't exist any more. <a href="/">Start a new one</a>.</div>`;
     return;
@@ -283,39 +275,51 @@ function renderStage() {
 }
 
 function renderTrack() {
-  const ch = room.chains[0];
-  if (!ch || !ch.links.length) {
+  if (!room.chains.some((ch) => ch.links.length)) {
     $("#track").innerHTML = "";
     return;
   }
-  const parts = [];
-  ch.links.forEach((l, i) => {
-    const by = l.by === "autofill" ? "ran out of time, an AI filled in" : l.by === "ai" ? "AI player" : "human";
-    parts.push(`<div class="node line-node"><small>${esc(l.author)} &middot; ${esc(by)}</small><p>&ldquo;${esc(l.line)}&rdquo;</p></div>`);
-    const r = l.run || {};
-    const voteKey = `0:${i}`;
-    if (r.state === "done") {
-      parts.push(`<div class="node site-node">
-        <div class="thumb"><iframe tabindex="-1" loading="lazy" title="${esc(l.siteTitle || "site")}" sandbox="allow-scripts" src="/api/look/${esc(r.id)}"></iframe></div>
-        <b>${esc(l.siteTitle || "Untitled")}</b>
-        <a href="${esc(r.previewUrl)}" target="_blank" rel="noopener">Open the real site &#8599;</a>
-        <small><code>run ${esc(short(r.id))}</code> &middot; ${r.credits != null ? `${Number(r.credits).toFixed(2)} credits` : "credits pending"} ${r.durationMs ? `&middot; ${Math.round(r.durationMs / 1000)}s` : ""}</small>
-        ${room.phase === "reveal" && i > 0 ? `<button class="btn small ${room.yourVote === voteKey ? "on" : ""}" data-vote="${i}">Best mutation${room.votes?.[voteKey] ? ` · ${room.votes[voteKey]}` : ""}</button>` : ""}
-      </div>`);
-    } else if (r.state === "lost") {
-      parts.push(`<div class="node site-node lost"><b>The message got lost in deploy.</b><small>${esc(r.reason || "")}${r.id ? ` &middot; run ${esc(short(r.id))}` : ""}</small></div>`);
-    } else {
-      parts.push(`<div class="node site-node pending"><span class="spinner"></span><small>${esc(r.state || "queued")}</small></div>`);
-    }
+  const tracks = room.chains.map((ch, c) => {
+    const parts = [];
+    ch.links.forEach((l, i) => {
+      const by = l.by === "autofill" ? "ran out of time, an AI filled in" : l.by === "ai" ? "AI player" : "human";
+      parts.push(`<div class="node line-node"><small>${esc(l.author)} &middot; ${esc(by)}</small><p>&ldquo;${esc(l.line)}&rdquo;</p></div>`);
+      const r = l.run || {};
+      const voteKey = `${c}:${i}`;
+      if (r.state === "done") {
+        parts.push(`<div class="node site-node">
+          <div class="thumb"><iframe tabindex="-1" loading="lazy" title="${esc(l.siteTitle || "site")}" sandbox="allow-scripts" src="/api/look/${esc(r.id)}"></iframe></div>
+          <b>${esc(l.siteTitle || "Untitled")}</b>
+          <a href="${esc(r.previewUrl)}" target="_blank" rel="noopener">Open the real site &#8599;</a>
+          <small><code>run ${esc(short(r.id))}</code> &middot; ${r.credits != null ? `${Number(r.credits).toFixed(2)} credits` : "credits pending"} ${r.durationMs ? `&middot; ${Math.round(r.durationMs / 1000)}s` : ""}</small>
+          ${room.phase === "reveal" && i > 0 ? `<button class="btn small ${room.yourVote === voteKey ? "on" : ""}" data-vote="${c}:${i}">Best mutation${room.votes?.[voteKey] ? ` · ${room.votes[voteKey]}` : ""}</button>` : ""}
+        </div>`);
+      } else if (r.state === "lost") {
+        parts.push(`<div class="node site-node lost"><b>The message got lost in deploy.</b><small>${esc(r.reason || "")}${r.id ? ` &middot; run ${esc(short(r.id))}` : ""}</small></div>`);
+      } else {
+        parts.push(`<div class="node site-node pending"><span class="spinner"></span><small>${esc(r.state || "queued")}</small></div>`);
+      }
+    });
+    const label = room.chains.length > 1 ? `<p class="label chain-tag">Chain ${c + 1}</p>` : "";
+    return `${label}<div class="track">${parts.join(`<span class="wire" aria-hidden="true"></span>`)}</div>`;
   });
-  $("#track").innerHTML = parts.join(`<span class="wire" aria-hidden="true"></span>`);
-  document.querySelectorAll("[data-vote]").forEach((b) => b.addEventListener("click", () => send({ t: "vote", chain: 0, round: Number(b.dataset.vote) })));
+  $("#track").innerHTML = tracks.join("");
+  document.querySelectorAll("[data-vote]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const [chain, round] = b.dataset.vote.split(":").map(Number);
+      send({ t: "vote", chain, round });
+    })
+  );
 }
 
 // ---------- boot ----------
 $("#play").addEventListener("click", async () => {
+  if (liveOpen === false) {
+    $("#theatre").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    return;
+  }
   $("#play").disabled = true;
-  const { status, body } = await api("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId, name: "You" }) });
+  const { status, body } = await api("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId, name: "You" }) }, { overlay: true });
   $("#play").disabled = false;
   if (status !== 201) {
     $("#live-msg").hidden = false;
@@ -327,6 +331,9 @@ $("#play").addEventListener("click", async () => {
 $("#copy-link").addEventListener("click", () => navigator.clipboard?.writeText(location.href));
 
 const params = new URLSearchParams(location.search);
-refreshStatus().catch(() => {});
 if (params.get("room")) openRoom(params.get("room"));
-else loadReels().catch(() => ($("#reel-list").innerHTML = `<p class="muted">Reels couldn't load.</p>`));
+else initGallery();
+initLookRound(allReels);
+refreshStatus().catch(() => {
+  $("#live-pill").textContent = "Game server unreachable";
+});
