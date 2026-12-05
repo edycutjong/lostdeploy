@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lost in Deploy: telephone, but every message is a real website</title>
+<meta name="description" content="Write one line. A Netlify Agent Runner builds it into a real website. The next player only sees the site. Watch the message drift.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Cpath d='M14 40c8-18 28-18 36 0' stroke='%23ffd23f' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='42' r='5' fill='%23ff5d8f'/%3E%3Ccircle cx='50' cy='42' r='5' fill='%2300d1b2'/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="waking" class="waking" hidden><div class="waking-card"><span class="dots"><i></i><i></i><i></i></span> Waking the table&hellip;<small>The game server sleeps when nobody is playing. First knock takes a few seconds.</small></div></div>
+
+<header class="top">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Lost in Deploy</a>
+  <span id="live-pill" class="pill">checking the factory&hellip;</span>
+</header>
+
+<main>
+  <section id="home">
+    <div class="hero">
+      <p class="eyebrow">Website telephone</p>
+      <h1>Telephone, but every message is a <em>real website</em> an AI just built.</h1>
+      <p class="lede">You write one line. A Netlify Agent Runner builds it into a live site. The next player gets 20 seconds with that site, never your words, and passes the message on. Three rounds later, see how far it drifted.</p>
+      <div class="cta-row">
+        <button id="play" class="btn primary" type="button">Play Express</button>
+        <span class="cta-note">You + 2 AI players &middot; 3 real agent runs &middot; about 5 minutes</span>
+      </div>
+      <p id="live-msg" class="live-msg" hidden></p>
+    </div>
+    <ol class="how">
+      <li><b>Write a line.</b> &ldquo;a bakery that only sells regret&rdquo;</li>
+      <li><b>An Agent Runner ships it.</b> A real Deploy Preview, built from a blank page in about a minute.</li>
+      <li><b>Look, then pass it on.</b> Juniper and Otto each see the last site for 20 seconds and write what they think it was.</li>
+    </ol>
+    <section class="reels">
+      <h2>Reels</h2>
+      <p class="muted">Every reel below was played for real. Each card links to the actual site an agent built.</p>
+      <div id="reel-list" class="reel-list"><p class="muted">Loading reels&hellip;</p></div>
+    </section>
+  </section>
+
+  <section id="room" hidden>
+    <div class="room-bar">
+      <div><span class="label">Table</span> <code id="room-code"></code> <button id="copy-link" class="btn ghost small" type="button">Copy invite link</button></div>
+      <div id="phase" class="phase"></div>
+    </div>
+    <div id="seats" class="seats"></div>
+    <div id="stage" class="stage"></div>
+    <div class="track-wrap"><div id="track" class="track"></div></div>
+  </section>
+</main>
+
+<footer class="foot">
+  Built for Netlify Unwrapped 2026. Every site in a chain is a real <a href="https://docs.netlify.com/build/build-with-ai/agent-runners/overview/" rel="noopener">Netlify Agent Runner</a> Deploy Preview; the table runs on Netlify Server.
+</footer>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
