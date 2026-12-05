@@ -79,7 +79,7 @@ function theatreMarkup(reel) {
       const first = ch.links[0];
       return `<button class="th-tab" type="button" data-chain="${c}" aria-pressed="${c === 0}">
         <span class="avatar sm ${esc(reel.seats[first?.seat]?.persona || "")}">${initial(first?.author)}</span>
-        <span>&ldquo;${esc((first?.line || "").slice(0, 42))}${(first?.line || "").length > 42 ? "…" : ""}&rdquo;</span></button>`;
+        <span>&ldquo;${esc((first?.line || "").slice(0, 30).trim())}${(first?.line || "").length > 30 ? "…" : ""}&rdquo;</span></button>`;
     })
     .join("");
   const k = KIND[reel.kind] || KIND.live;
@@ -106,13 +106,13 @@ function stripMarkup(reel, c) {
         ${i > 0 ? `<div class="th-look" aria-hidden="true"><span class="eye">◉</span> 20-second look at site ${i}, never the words</div>` : ""}
         <div class="th-line">
           <small><span class="avatar sm ${esc(seat.persona || "")}">${initial(l.author)}</span> ${esc(l.author)} &middot; ${esc(byLabel(reel, l))}${i > 0 && prev ? " &middot; only saw the site" : ""}</small>
-          <p class="typed"><span class="sr-only">&ldquo;${esc(l.line)}&rdquo;</span><span aria-hidden="true" data-text="${esc(l.line)}">&ldquo;${esc(l.line)}&rdquo;</span></p>
+          <p class="typed"${i > 0 ? ` data-wait="Waits for site ${i}"` : ""}><span class="sr-only">&ldquo;${esc(l.line)}&rdquo;</span><span aria-hidden="true" data-text="${esc(l.line)}">&ldquo;${esc(l.line)}&rdquo;</span></p>
         </div>
         <div class="th-build">
           <span class="th-bar"><i></i></span>
           <small><code title="run ${esc(r.id)}">run ${esc(short(r.id))}</code> ${r.state === "done" ? `&middot; built in ${secs ?? "?"} s` : "&middot; lost"}${r.credits != null ? ` &middot; ${Number(r.credits).toFixed(2)} credits` : ""}</small>
         </div>
-        <div class="th-site">${siteThumb(l)}
+        <div class="th-site"><span class="th-pending" aria-hidden="true">Site ${i + 1} deploys after ${esc(l.author)}&rsquo;s line</span>${siteThumb(l)}
           <div class="th-site-meta"><b>${esc(l.siteTitle || (r.state === "done" ? "Untitled" : ""))}</b>${diffBadge(r)}</div>
         </div>
       </li>`;
@@ -322,6 +322,18 @@ async function openDiff(runId) {
 
 // ---------------- wiring ----------------
 function wire() {
+  document.addEventListener(
+    "error",
+    (e) => {
+      const img = e.target;
+      if (img?.tagName !== "IMG") return;
+      const box = img.closest(".thumb, .pf-shot, .pf-mini");
+      if (!box) return;
+      box.classList.add("noshot");
+      img.remove();
+    },
+    true
+  );
   document.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-diff],[data-replay],[data-share],.vote,#diff-close");
     if (!t) return;
@@ -329,7 +341,7 @@ function wire() {
     if (t.dataset.diff) return openDiff(t.dataset.diff);
     if (t.dataset.replay) {
       const r = reels.find((x) => x.id === t.dataset.replay);
-      showInTheatre(r);
+      showInTheatre(r, Number(t.dataset.chain || 0));
       history.replaceState(null, "", `/?reel=${r.id}`);
       $("#theatre").scrollIntoView({ behavior: reduced.matches ? "auto" : "smooth", block: "start" });
       return;
@@ -364,6 +376,93 @@ function wire() {
   });
 }
 
+// ---------------- proof: one real chain, start to end (hero) ----------------
+// Same stem rule as the server's drift measure (netlify/server/lib/text.mjs).
+function stem(word) {
+  let w = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (w.length > 5 && w.endsWith("ing")) w = w.slice(0, -3);
+  else if (w.length > 4 && w.endsWith("ies")) w = w.slice(0, -3) + "y";
+  else if (w.length > 4 && w.endsWith("es") && /(sh|ch|x|ss)es$/.test(w)) w = w.slice(0, -2);
+  else if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) w = w.slice(0, -1);
+  else if (w.length > 4 && w.endsWith("ed")) w = w.slice(0, -2);
+  return w;
+}
+// The longest finished chain (most deploys), then the one that drifted furthest.
+function proofPick() {
+  let best = null;
+  for (const r of reels) {
+    (r.chains || []).forEach((ch, c) => {
+      const d = r.reveal?.chains?.[c];
+      const last = d?.drift?.[d.drift.length - 1];
+      if (!last || !ch.links.length || ch.links.some((l) => l.run?.state !== "done")) return;
+      const score = ch.links.length * 10 - last.alive.length / Math.max(1, last.total);
+      if (!best || score > best.score) best = { r, c, score, d, last };
+    });
+  }
+  return best;
+}
+function markWords(line, test) {
+  let n = 0;
+  return esc(line).replace(/[A-Za-z']+/g, (w) => {
+    const k = test(w);
+    if (!k) return w;
+    return `<${k === "live" ? "mark" : "s"} class="w ${k}" style="--d:${n++}">${w}</${k === "live" ? "mark" : "s"}>`;
+  });
+}
+function proofMarkup(p) {
+  const { r, c, d, last } = p;
+  const links = r.chains[c].links;
+  const first = links[0];
+  const end = links[links.length - 1];
+  const firstSet = new Set(d.firstWords || []);
+  const aliveSet = new Set(last.alive || []);
+  const aliveStems = new Set((last.alive || []).map(stem));
+  const lineIn = markWords(first.line, (w) => {
+    const k = w.toLowerCase().replace(/'/g, "");
+    return firstSet.has(k) ? (aliveSet.has(k) ? "live" : "gone") : null;
+  });
+  const lineOut = markWords(end.line, (w) => (aliveStems.has(stem(w)) ? "live" : null));
+  const shotLink = (l, i, cls) => {
+    const shot = shotFor(l.run?.id);
+    return `<a class="${cls}" href="${esc(l.run.previewUrl)}" target="_blank" rel="noopener" title="Open site ${i + 1}: ${esc(l.siteTitle || host(l.run.previewUrl))}">${shot ? `<img src="${shot}" alt="Site ${i + 1}: ${esc(l.siteTitle || "")}" width="640" height="400" decoding="async">` : ""}<span>site ${i + 1}</span></a>`;
+  };
+  const mids = links.slice(1, -1).map((l, k) => `<li style="--i:${k + 1}">${shotLink(l, k + 1, "pf-mini")}</li>`).join("");
+  const seat = (l) => r.seats[l.seat] || {};
+  return `<figcaption class="proof-cap"><span class="label">One real chain</span><span>${links.length} Agent Runner deploys &middot; ${esc((KIND[r.kind] || KIND.live).label.toLowerCase())} &middot; ${esc(fmtDay(r.playedAt))}</span></figcaption>
+    <div class="pf">
+      <div class="note note-in"><small><span class="avatar sm ${esc(seat(first).persona || "")}">${initial(first.author)}</span> Line 1 &middot; ${esc(first.author)}</small><p>&ldquo;${lineIn}&rdquo;</p></div>
+      <span class="pf-arrow" aria-hidden="true">&rarr;</span>
+      <div class="note note-out"><small><span class="avatar sm ${esc(seat(end).persona || "")}">${initial(end.author)}</span> Line ${links.length} &middot; ${esc(end.author)}, after 20 s on site ${links.length - 1}</small><p>&ldquo;${lineOut}&rdquo;</p></div>
+      <div class="pf-first" style="--i:0">${shotLink(first, 0, "pf-shot")}</div>
+      <ol class="pf-mid" aria-label="Sites ${links.length > 2 ? `2 to ${links.length - 1}` : ""} in between">${mids}</ol>
+      <div class="pf-last" style="--i:${links.length}">${shotLink(end, links.length - 1, "pf-shot")}</div>
+    </div>
+    <div class="proof-foot"><p class="verdict"><b>${last.alive.length}/${last.total}</b> words of line 1 still on site ${links.length}</p><button class="btn small" type="button" data-replay="${esc(r.id)}" data-chain="${c}">Replay this chain</button></div>`;
+}
+function renderProof() {
+  const p = proofPick();
+  $$("[data-proof]").forEach((el) => {
+    if (!p) return (el.hidden = true);
+    el.innerHTML = proofMarkup(p);
+    el.hidden = false;
+  });
+}
+
+// ---------------- under the hood: measured from the runs on this page ----------------
+function renderHood() {
+  const runs = reels.flatMap((r) => (r.chains || []).flatMap((ch) => ch.links.map((l) => l.run))).filter((x) => x?.state === "done");
+  const el = $("#hood-stats");
+  if (el && runs.length) {
+    const secs = runs.map((x) => Math.round(x.durationMs / 1000)).filter(Number.isFinite).sort((a, b) => a - b);
+    const cr = runs.map((x) => Number(x.credits)).filter(Number.isFinite).sort((a, b) => a - b);
+    const med = secs[Math.floor((secs.length - 1) / 2)];
+    el.innerHTML = `Measured on the ${runs.length} runs shown on this page: built in <b>${secs[0]}&ndash;${secs[secs.length - 1]} s</b> (median ${med} s), <b>${cr[0].toFixed(2)}&ndash;${cr[cr.length - 1].toFixed(2)} credits</b> each, every one a live Deploy Preview.`;
+  }
+  const f = featuredReel?.chains?.[0]?.links?.[0]?.run;
+  const d = $("#hood-diff");
+  if (d && f?.diff) d.innerHTML = `The agent&rsquo;s own diff, on every card. <button class="diff-btn" type="button" data-diff="${esc(f.id)}" title="Open run ${esc(f.id)}'s diff"><ins>+${f.diff.added}</ins> <del>−${f.diff.removed}</del> ${esc(f.diff.files.join(", "))}</button>`;
+}
+
 let featuredReel = null;
 export function restartFeatured() {
   if (featuredReel) showInTheatre(featuredReel);
@@ -375,6 +474,8 @@ export function initGallery() {
   const featured = reels.find((r) => r.id === want) || reels.find((r) => r.id === inline.featured) || reels[0];
   featuredReel = featured;
   if (featured) showInTheatre(featured);
+  renderProof();
+  renderHood();
   renderList();
   reduced.addEventListener?.("change", () => theatre.reel && showInTheatre(theatre.reel, theatre.chain));
   // Newer games (and fresh vote counts) from the game server, without blocking first paint.

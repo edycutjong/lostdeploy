@@ -44,7 +44,7 @@ function closedText(live = {}) {
   const when = days.length ? ` on ${days.join(" and ")}` : "";
   return live.code && !["killswitch", "not-configured"].includes(live.code) && live.message
     ? live.message
-    : `Live games are paused while the site is judged: on our Free Netlify plan every real game spends credits and agent runs go one at a time. Every reel below was played for real${when}; each card is the actual site an Agent Runner built.`;
+    : `Live games are paused while the site is judged (Free plan: every game spends real credits, one agent run at a time). Every reel here was played for real${when}.`;
 }
 let statusPromise = null;
 function setClosed(live) {
