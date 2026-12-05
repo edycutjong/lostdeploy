@@ -301,7 +301,7 @@ function renderTrack() {
       }
     });
     const label = room.chains.length > 1 ? `<p class="label chain-tag">Chain ${c + 1}</p>` : "";
-    return `${label}<div class="track">${parts.join(`<span class="wire" aria-hidden="true"></span>`)}</div>`;
+    return `${label}<div class="track-wrap"><div class="track">${parts.join(`<span class="wire" aria-hidden="true"></span>`)}</div></div>`;
   });
   $("#track").innerHTML = tracks.join("");
   document.querySelectorAll("[data-vote]").forEach((b) =>
