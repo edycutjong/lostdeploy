@@ -7,7 +7,7 @@ import { cleanLine, htmlTitle, htmlToText } from "./text.mjs";
 export const AI_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
 
 const PERSONAS = {
-  juniper: "You are Juniper. You read carefully and report what you saw plainly, in fewer words.",
+  juniper: "You are Juniper. You remember how the page felt more than what it said, and you describe it plainly.",
   otto: "You are Otto. You skim, get excited, and blow up the single loudest detail you noticed.",
   wren: "You are Wren. You fixate on one small odd detail and make it the whole point.",
 };
@@ -49,7 +49,12 @@ export function createPlayers({ env = process.env, fetchImpl = globalThis.fetch,
     throw new Error("ai-gateway-no-model");
   }
 
-  const oneLine = (s) => cleanLine(String(s || "").split("\n").find((l) => l.trim()) || "").replace(/^[-*\d.\s]+/, "").replace(/^["']|["']$/g, "");
+  const oneLine = (s) =>
+    cleanLine(String(s || "").split("\n").find((l) => l.trim()) || "")
+      .replace(/^[-*\d.\s]+/, "")
+      .replace(/^["']|["']$/g, "")
+      .replace(/[.!]+$/, "")
+      .trim();
 
   return {
     async firstLine(persona = "juniper") {
@@ -72,13 +77,15 @@ export function createPlayers({ env = process.env, fetchImpl = globalThis.fetch,
     // The 20-second look, for an AI: read the visible site, pass the message on.
     async lookAndWrite(persona, html) {
       const title = htmlTitle(html);
-      const text = htmlToText(html).slice(0, 3500);
+      // A 20-second look is the first screens of the page, not the whole thing.
+      const text = htmlToText(html).slice(0, 1200);
       try {
         const r = await generate(
           `${PERSONAS[persona] || PERSONAS.juniper} You are playing website telephone. You just looked at a website for 20 seconds. ` +
             `Here is what was on screen:\n---\nTitle: ${title}\n${text}\n---\n` +
-            `Pass the message on: describe in ONE line what this website is (the business, place or idea), under 14 words, ` +
-            `lowercase, in your own words, without repeating the site's name. No brands, no quotes. Reply with the line only.`,
+            `Pass the message on as ONE short premise in the form "a <place, business or product> that <its twist>", ` +
+            `under 12 words, lowercase, in your own words, coloured by what you personally noticed. ` +
+            `Do not repeat the site's name. No brands, no quotes, no full stop. Reply with the premise only.`,
           { maxTokens: 50, temperature: 0.9 }
         );
         const line = oneLine(r.text);
