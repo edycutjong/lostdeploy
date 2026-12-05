@@ -551,3 +551,14 @@ s.w.gone::after { content: ""; position: absolute; left: -3px; right: -3px; top:
 .rung.first .rung-score { background: #ecc42f; }
 .rung.last .rung-score { background: #f0ede6; }
 @media (max-width: 720px) { .th-look { left: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+/* round-2 fixes */
+.ladder-key { margin: -2px 0 0; display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: .74rem; color: var(--muted); }
+.ladder-key span { display: inline-flex; align-items: center; gap: 5px; }
+.ladder-key .w { color: var(--ink); font-weight: 600; }
+.ladder-key .rung-score { font-size: .7rem; padding: 0 5px; color: var(--ink); }
+.proof.armed s.w.gone.key::after, .proof.armed.go s.w.gone.key::after { transform: scaleX(1) rotate(-4deg); animation: none; }
+.proof.armed .ladder-key { opacity: 0; }
+.proof.armed.go .ladder-key { animation: rungin .5s calc(1.1s + var(--n, 5) * .26s) ease-out both; }
+.th-look { background: #ffd23f14; border-radius: 99px; padding: 1px 8px; }
+.rung-shot span { font-size: .66rem; }
+@media (max-width: 720px) { .rung-shot { min-height: 44px; } .rung-score { font-size: .74rem; } }
