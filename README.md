@@ -1,7 +1,7 @@
 <div align="center">
   <h1>Lost in Deploy 📞</h1>
   <p><em>Telephone, but every message is a real website an AI just built.</em></p>
-  <img src="game/public/og.jpg" alt="Lost in Deploy: a chain of real Deploy Previews drifting away from the first line" width="100%">
+  <img src="game/public/og.jpg" alt="Lost in Deploy social card: one real chain, where &quot;a ferry that only transports ghosts of lost socks&quot; became &quot;a magic lamp that does your laundry and finds lost socks&quot; over 5 real Agent Runner sites" width="100%">
 
   <br/>
 
@@ -25,7 +25,7 @@
 
 ## 📸 See it in Action
 
-Open **https://lostdeploy.netlify.app**. The first screen is a gallery that animates a pre-played reel: a chain of real preview URLs, each one a working site the Agent Runner built from the line before it. Every reel shows the day it was played, its run ids and its preview URLs.
+Open **https://lostdeploy.netlify.app**. The first screen shows one real chain as a ladder: every line beside the real site an Agent Runner built from it, with the key words of line 1 that survived and the ones that were gone by the last site. Below it, a gallery animates a pre-played reel: a chain of real preview URLs, each one a working site the Agent Runner built from the line before it. Every reel shows the day it was played, its run ids and its preview URLs.
 
 The page ships four reels (three "house games" the game played with all-AI seats, and one launch test). Together they hold 26 real runs and 26 real Deploy Previews. Screenshots of those previews are in [`game/public/shots/`](game/public/shots/).
 
