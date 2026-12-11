@@ -1,11 +1,29 @@
-name: CI
+name: CI/CD Pipeline
+#   Stage 1 Quality ──┐
+#                     ├─→ Stage 3 Build ─┬─→ Stage 4 E2E ─────────┐
+#   Stage 2 Security ─┘                  └─→ Stage 5 Performance ─┴─→ Stage 6 Release Gate (main) → release.yml tags vX.Y.Z
+# The game site lives in game/. Production deploys are NOT made from CI: the Netlify site is not git-linked.
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: game
+
 jobs:
-  test:
-    # Dormant while the repository is private (no Actions minutes spent).
-    if: ${{ !github.event.repository.private }}
+  # ── STAGE 1: Code quality ─────────────────────────────────
+  quality:
+    name: "Stage 1 · Quality (syntax + 42 tests)"
+    if: github.event.repository.private == false || vars.CI_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,11 +33,14 @@ jobs:
           cache: npm
           cache-dependency-path: game/package-lock.json
       - run: npm ci
-        working-directory: game
+      - name: Syntax check every module
+        run: for f in $(git ls-files '*.mjs' '*.js' | grep -v '^public/'); do node --check "$f"; done
       - run: npm test
-        working-directory: game
-  gitleaks:
-    if: ${{ !github.event.repository.private }}
+
+  # ── STAGE 2: Security (parallel with Stage 1) ─────────────
+  security:
+    name: "Stage 2 · Security (gitleaks + npm audit)"
+    if: github.event.repository.private == false || vars.CI_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,3 +49,68 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - name: Dependency audit (fails on high or critical)
+        run: npm audit --omit=dev --audit-level=high
+
+  # ── STAGE 3: Build (static shell = public/, no build command) ──
+  build:
+    name: "Stage 3 · Build (static shell check)"
+    needs: [quality, security]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the publish directory
+        run: |
+          test -s public/index.html && test -s public/app.js && test -s public/og.jpg
+          grep -q 'id="reels-data"' public/index.html
+          kb=$(du -sk public | cut -f1); echo "public/ = ${kb} KB (budget 2048 KB)"; [ "$kb" -le 2048 ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public
+          path: game/public/
+          retention-days: 7
+
+  # ── STAGE 4: E2E (static shell in Chrome, reels from inlined data) ──
+  e2e:
+    name: "Stage 4 · E2E (Chrome, reel replay)"
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+      - run: node scripts/e2e.mjs
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+  # ── STAGE 5: Performance (Lighthouse CI, desktop) ─────────
+  performance:
+    name: "Stage 5 · Performance (Lighthouse CI)"
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lighthouse CI (scoped @lhci/cli; bare `lhci` on npm is not the real package)
+        run: npx -y @lhci/cli@0.15.1 autorun --config=.lighthouserc.json
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+  # ── STAGE 6: Release gate (main only) ─────────────────────
+  release-gate:
+    name: "Stage 6 · Release Gate"
+    needs: [quality, security, build, e2e, performance]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "All five stages passed on ${GITHUB_SHA::7}."
+          echo "release.yml now tags the next semantic version and publishes a GitHub Release."
