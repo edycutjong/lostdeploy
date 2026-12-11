@@ -110,6 +110,9 @@ jobs:
     needs: [quality, security, build, e2e, performance]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .   # no checkout here, so game/ does not exist
     steps:
       - run: |
           echo "All five stages passed on ${GITHUB_SHA::7}."
