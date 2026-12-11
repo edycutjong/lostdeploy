@@ -5,7 +5,7 @@
 
   <br/>
 
-  [![Live Demo](https://img.shields.io/badge/🚀_Live-Demo-06b6d4?style=for-the-badge)](https://lostdeploy.netlify.app)
+  [![Live Demo](https://img.shields.io/badge/🚀_Live-Demo-06b6d4?style=for-the-badge)](https://lostdeploy.edycu.dev)
   [![Built for Netlify Unwrapped](https://img.shields.io/badge/Netlify-Unwrapped_2026_·_Games-8b5cf6?style=for-the-badge)](https://www.netlify.com/unwrapped/)
 
   <br/>
@@ -15,7 +15,8 @@
   ![Netlify Blobs](https://img.shields.io/badge/Netlify-Blobs-00C7B7?style=flat&logo=netlify&logoColor=white)
   ![Node](https://img.shields.io/badge/Node-24-339933?style=flat&logo=node.js&logoColor=white)
   [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
-  [![CI](https://github.com/edycutjong/lostdeploy/actions/workflows/ci.yml/badge.svg)](https://github.com/edycutjong/lostdeploy/actions/workflows/ci.yml)
+  [![CI/CD](https://github.com/edycutjong/lostdeploy/actions/workflows/ci.yml/badge.svg)](https://github.com/edycutjong/lostdeploy/actions/workflows/ci.yml)
+  [![Release](https://img.shields.io/github/v/release/edycutjong/lostdeploy?sort=semver)](https://github.com/edycutjong/lostdeploy/releases/latest)
 
 </div>
 
@@ -23,9 +24,11 @@
 
 **I built Lost in Deploy for the Games week of Netlify Unwrapped 2026, and the game is the Agent Runner: you write one line, an Agent Runner turns it into a real website, the next player gets 20 seconds to look at that site and describe it in one line, and that line starts the next run.** Like the party game Telephone, the message drifts. Here every step is a live Deploy Preview you can click.
 
+> **Status:** built during Netlify Unwrapped 2026 (Week 1, Games) but **not submitted**: the Week 1 form closed before the entry was filed. It is not a judged entry.
+
 ## 📸 See it in Action
 
-Open **https://lostdeploy.netlify.app**. The first screen shows one real chain as a ladder: every line beside the real site an Agent Runner built from it, with the key words of line 1 that survived and the ones that were gone by the last site. Below it, a gallery animates a pre-played reel: a chain of real preview URLs, each one a working site the Agent Runner built from the line before it. Every reel shows the day it was played, its run ids and its preview URLs.
+Open **https://lostdeploy.edycu.dev** (also served at https://lostdeploy.netlify.app). The first screen shows one real chain as a ladder: every line beside the real site an Agent Runner built from it, with the key words of line 1 that survived and the ones that were gone by the last site. Below it, a gallery animates a pre-played reel: a chain of real preview URLs, each one a working site the Agent Runner built from the line before it. Every reel shows the day it was played, its run ids and its preview URLs.
 
 The page ships four reels (three "house games" the game played with all-AI seats, and one launch test). Together they hold 26 real runs and 26 real Deploy Previews. Screenshots of those previews are in [`game/public/shots/`](game/public/shots/).
 
@@ -107,8 +110,21 @@ Set `NETLIFY_RUNNER_TOKEN` (and `IP_SALT`) as site environment variables, then f
 
 ```bash
 cd game && npm test     # 42 tests
+cd game && node scripts/e2e.mjs   # static shell in Chrome: the real reels replay from data inlined in the page
 ```
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the tests and a gitleaks scan on every push once the repository is public. Jobs are skipped while it is private.
+
+### CI/CD pipeline — 6 stages (`.github/workflows/ci.yml`)
+
+| Stage | What runs | Fails when |
+|---|---|---|
+| 1 · Quality | `node --check` on every server/script module, `npm test` | a module does not parse, or any of the 42 tests fails |
+| 2 · Security | gitleaks over full history, `npm audit --omit=dev` | a secret is found, or a high/critical advisory exists |
+| 3 · Build | checks the static publish directory `game/public/` | the shell or inlined reel data is missing, or it exceeds 2 MB |
+| 4 · E2E | `game/scripts/e2e.mjs`: the shell in headless Chrome, no Server behind it | the reels do not render and replay, or the page throws |
+| 5 · Performance | Lighthouse CI, desktop, 3 runs (`game/.lighthouserc.json`) | performance < 80, accessibility < 90, best practices < 90 |
+| 6 · Release Gate | `main` only, after stages 1–5 pass | any stage failed |
+
+**Releases are automatic.** After a green run on `main`, `.github/workflows/release.yml` tags the next semantic version and publishes a GitHub Release: `BREAKING` or a `type!:` subject bumps major, a subject starting `feat`/`Add` bumps minor, anything else bumps patch, `[skip release]` skips it. The Netlify site is deployed by hand, never from CI.
 
 ## 📁 Project Structure
 
@@ -123,7 +139,7 @@ evidence/              measured run ledger + the 429 concurrency refusal
 
 ## 📽️ Demo Materials
 
-Live: https://lostdeploy.netlify.app
+Live: https://lostdeploy.edycu.dev (also https://lostdeploy.netlify.app)
 
 ## 📄 License
 
